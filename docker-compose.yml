@@ -1,0 +1,24 @@
+# Jalankan:  cp .env.example .env  (isi STRESS_API_TOKEN)  lalu  docker compose up -d --build
+services:
+  testforge:
+    build: .
+    image: testforge:latest
+    restart: unless-stopped
+    # Hanya localhost host; untuk akses tim pasang Nginx + HTTPS di depannya (lihat docs/SETUP.md).
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file: .env
+    environment:
+      STRESS_API_TOKEN: ${STRESS_API_TOKEN:?isi STRESS_API_TOKEN di file .env}
+    volumes:
+      - testforge-data:/app/data         # profil koneksi, uat.db, file upload UAT
+      - testforge-runs:/app/runs         # hasil uji beban
+      - testforge-storage:/app/storage   # bukti UAT: screenshot, laporan, baseline visual
+    init: true            # reaping proses anak (subproses Locust dan Chromium)
+    shm_size: "1gb"       # Chromium memakai /dev/shm; default 64 MB membuat halaman crash
+    ulimits:
+      nofile: 65535       # Locust butuh banyak file descriptor untuk ribuan koneksi
+volumes:
+  testforge-data:
+  testforge-runs:
+  testforge-storage:

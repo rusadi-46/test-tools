@@ -5,3 +5,4 @@ __pycache__/
 demo/*.db
 .pytest_cache/
 storage/
+.env
