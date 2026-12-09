@@ -206,7 +206,7 @@ details.exc summary { cursor:pointer; font-size:.875rem; }
 .guide-toc { position:sticky; top:5.25rem; }
 .guide-toc a { display:block; padding:.35rem .5rem; border-radius:.375rem; color:#5d596c; text-decoration:none; font-size:.875rem; }
 .guide-toc a:hover, .guide-toc a:focus-visible { background:#e9e7fd; color:#7367f0; outline:none; }
-.guide .card { margin-bottom:1.25rem; scroll-margin-top:5.5rem; }
+.guide .card { margin-bottom:1.25rem; scroll-margin-top:9rem; }
 .guide h5 { margin-bottom:.75rem; }
 .guide p, .guide li, .guide td { line-height:1.6; }
 .guide li { margin-bottom:.35rem; }
@@ -445,8 +445,9 @@ pre.result::-webkit-scrollbar-thumb:hover { background:#7a7f99; }
 .guide-toc .guide-toc-mod { margin-top:.6rem; font-weight:600; color:#4b465c; }
 .guide-toc .guide-toc-mod .ti { margin-right:.4rem; color:#7367f0; }
 .guide-toc .guide-toc-sub { padding-left:1.9rem; }
-.guide-modules { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1rem; }
-.guide-modules a { display:inline-flex; align-items:center; gap:.4rem; padding:.4rem .8rem; border:1px solid #e6e6e8; border-radius:2rem; background:#fff; color:#4b465c; text-decoration:none; font-size:.875rem; }
+.guide-modules { position:sticky; top:4.6rem; z-index:1020; display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1rem; padding:.55rem .75rem; background:rgba(255,255,255,.95); backdrop-filter:blur(6px); border-radius:.375rem; box-shadow:0 .125rem .5rem rgba(75,70,92,.12); }
+@media (max-width: 767.98px) { .guide-modules { top:3.6rem; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; } .guide-modules::-webkit-scrollbar { display:none; } .guide-modules a { flex:none; } }
+.guide-modules a { display:inline-flex; white-space:nowrap; align-items:center; gap:.4rem; padding:.4rem .8rem; border:1px solid #e6e6e8; border-radius:2rem; background:#fff; color:#4b465c; text-decoration:none; font-size:.875rem; }
 .guide-modules a:hover, .guide-modules a:focus-visible { border-color:#7367f0; color:#7367f0; outline:none; }
 .guide-module { display:flex; gap:.75rem; align-items:center; margin:1.75rem 0 1rem; padding-bottom:.6rem; border-bottom:2px solid #e9e7fd; scroll-margin-top:5.5rem; }
 .guide-module:first-of-type { margin-top:0; }
