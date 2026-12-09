@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import JSON, exists, func, DateTime, ForeignKey, Integer, String, Text, create_engine, select
+from sqlalchemy import JSON, exists, func, DateTime, ForeignKey, Integer, String, Text, create_engine, inspect, select, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship
 
 from .importer import SheetResult
@@ -149,7 +149,28 @@ def engine():
             url = f"sqlite:///{ROOT / 'data' / 'uat.db'}"
         _engine = create_engine(url)
         Base.metadata.create_all(_engine)
+        _add_missing_columns(_engine)
     return _engine
+
+
+def _add_missing_columns(eng) -> None:
+    """create_all tidak menambah kolom ke tabel yang sudah ada, sehingga DB buatan versi lama gagal menyimpan hasil
+    ("no column named ..."). Kolom yang hilang ditambah lewat ALTER TABLE; hanya menambah, tidak pernah mengubah atau menghapus data."""
+    insp = inspect(eng)
+    prep = eng.dialect.identifier_preparer
+    with eng.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if not insp.has_table(table.name):
+                continue
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name in have:
+                    continue
+                ddl = f"ALTER TABLE {prep.quote(table.name)} ADD COLUMN {prep.quote(col.name)} {col.type.compile(eng.dialect)}"
+                if not col.nullable:
+                    # kolom NOT NULL wajib punya default agar baris lama valid
+                    ddl += " NOT NULL DEFAULT " + ("0" if isinstance(col.type, Integer) else "''")
+                conn.execute(text(ddl))
 
 
 def reset_engine(url: str | None = None) -> None:
