@@ -134,3 +134,27 @@ def test_case_history(env):
     _run1(sid, suite, tmp)
     h = client.get(f"/api/uat/cases/{suite['B']['id']}/results").json()
     assert [x["status"] for x in h] == ["FAILED", "PASSED"]  # terbaru dulu
+
+
+def test_old_database_gets_missing_columns_without_losing_rows(tmp_path):
+    """DB buatan versi lama (tanpa kolom note di uat_step_results) harus dimigrasi otomatis, data lama tetap ada."""
+    import sqlite3
+
+    db = tmp_path / "old.db"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE uat_step_results (id VARCHAR(36) NOT NULL, case_result_id VARCHAR(36) NOT NULL, step_id VARCHAR(36) NOT NULL, "
+                "position INTEGER NOT NULL, action VARCHAR(100), target TEXT NOT NULL, value TEXT NOT NULL, description TEXT NOT NULL, "
+                "status VARCHAR(20) NOT NULL, error TEXT NOT NULL, duration_ms INTEGER NOT NULL, url TEXT NOT NULL, PRIMARY KEY (id))")
+    con.execute("INSERT INTO uat_step_results VALUES ('r1','c1','s1',1,'buka','','','','PASSED','',5,'u')")
+    con.commit(); con.close()
+    store.reset_engine(f"sqlite:///{db}")
+    try:
+        with store.Session(store.engine()) as s:
+            row = s.get(store.StepResultRow, "r1")
+            assert row.status == "PASSED" and row.note == ""  # baris lama utuh, kolom baru berisi default
+            s.add(store.StepResultRow(id="r2", case_result_id="c1", step_id="s2", position=2, target="", value="", description="",
+                                      status="PASSED", error="", note="baseline dibuat", duration_ms=1, url=""))
+            s.commit()
+            assert s.get(store.StepResultRow, "r2").note == "baseline dibuat"
+    finally:
+        store.reset_engine()
