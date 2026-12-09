@@ -19,7 +19,7 @@ window.uatBaselineLoad = guard(async () => {
   for (const card of box.querySelectorAll(".ub-card")) {  // gambar dimuat per kartu; yang gagal tidak menghalangi yang lain
     uatBlob(`/baselines/${card.dataset.pid}/${encodeURIComponent(card.dataset.name)}/image`).then((url) => {
       ub.urls.push(url);
-      card.querySelector(".ub-thumb").innerHTML = `<a href="${url}" target="_blank" rel="noopener"><img alt="Baseline ${esc(card.dataset.name)}" src="${url}"></a>`;
+      card.querySelector(".ub-thumb").innerHTML = `<a class="uat-zoom" href="${url}" data-title="Baseline: ${esc(card.dataset.name)}" target="_blank" rel="noopener"><img alt="Baseline ${esc(card.dataset.name)}" src="${url}"></a>`;
     }).catch(() => { card.querySelector(".ub-thumb").innerHTML = '<span class="text-danger small">Gambar tidak bisa dimuat</span>'; });
   }
 });
