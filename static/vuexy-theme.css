@@ -481,3 +481,14 @@ body.lb-open { overflow:hidden; }
 .uat-zoom:hover .lv-zoom-hint, .uat-zoom:focus-visible .lv-zoom-hint { opacity:1; }
 @media (hover:none) { .lv-zoom-hint { opacity:1; } }
 @media (prefers-reduced-motion: reduce) { .lv-zoom-hint { transition:none; } }
+.lb-player { padding:.5rem .85rem .85rem; color:#fff; }
+.lb-cap { font-size:.85rem; min-height:2.6em; overflow-wrap:anywhere; }
+.lb-url { color:#b9b7c4; font-size:.75rem; }
+.lb-ctl { display:flex; align-items:center; gap:.5rem; margin-top:.35rem; }
+.lb-seek { flex:1; min-width:0; margin:0; }
+.lb-count { font-variant-numeric:tabular-nums; font-size:.8rem; min-width:3.5em; text-align:right; }
+.lb-speed { width:5.2rem; }
+.lb-stage img { transition:opacity .12s; }
+.lv-step.is-frame { background:rgba(115,103,240,.1); border-radius:.375rem; }
+.lv-page { overflow-wrap:anywhere; }
+@media (prefers-reduced-motion: reduce) { .lb-stage img { transition:none; } }

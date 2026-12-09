@@ -119,6 +119,23 @@ def test_full_flow_passes(browser, tmp_path, site):
     assert (tmp_path / [e for e in ev if e["kind"] == "screenshot"][0]["path"]).is_file()
 
 
+def test_step_frames_saved_by_default_and_can_be_disabled(browser, tmp_path, site):
+    events = []
+    runner.run_case(browser, _case("T1", [("buka", "", "/"), ("cek_title", "", "Beranda")]), runner.RunConfig(step_timeout_ms=3000),
+                    site, tmp_path, on_event=events.append)
+    ends = [e for e in events if e["type"] == "step_end"]
+    assert [e["frame"] for e in ends] == ["frames/T1-001.jpg", "frames/T1-002.jpg"]
+    assert all((tmp_path / e["frame"]).stat().st_size > 0 for e in ends)
+    assert ends[0]["title"] == "Beranda" and ends[0]["url"].startswith(site)
+
+    off = tmp_path / "off"
+    off.mkdir()
+    events.clear()
+    runner.run_case(browser, _case("T1", [("buka", "", "/")]), runner.RunConfig(step_timeout_ms=3000, step_frames=False), site, off, on_event=events.append)
+    assert [e["frame"] for e in events if e["type"] == "step_end"] == [None]
+    assert not (off / "frames").exists()
+
+
 def test_failure_stops_case_keeps_evidence(browser, tmp_path, site):
     (tmp_path / "screenshots").mkdir()
     res, ev = _run(browser, tmp_path, site, [("buka", "", "/"), ("cek_teks", "", "Tidak Ada Teks Ini"), ("klik", "teks=Layanan", "")])

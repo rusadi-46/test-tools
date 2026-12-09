@@ -96,6 +96,23 @@ def test_expand_env_is_restricted(monkeypatch):
 
 
 # ---------- rekam interaksi nyata, lalu replay ----------
+def test_typed_value_is_recorded_without_blur(browser, site):  # noqa: F811
+    """Isian terakhir sebelum perekaman dihentikan (field masih fokus) tidak boleh hilang."""
+    rec = Recorder(base_url=site)
+    ctx = browser.new_context()
+    page = ctx.new_page()
+    rec.attach(ctx, page)
+    page.goto(site + "/form")
+    page.get_by_label("Nama").click()
+    page.keyboard.type("Siti")                      # tanpa Tab/klik lain: tidak ada event change
+    deadline = time.time() + 5
+    while time.time() < deadline and not any(s["action"] == "fill" for s in rec.snapshot()["steps"]):
+        time.sleep(0.1)
+    ctx.close()
+    fills = [s for s in rec.snapshot()["steps"] if s["action"] == "fill"]
+    assert [f["value"] for f in fills] == ["Siti"]
+
+
 def test_record_real_interaction_then_replay_passes(browser, site, monkeypatch):  # noqa: F811
     monkeypatch.setenv("UAT_PASSWORD", "sandi-uji")
     rec = Recorder(base_url=site)
