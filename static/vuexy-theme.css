@@ -26,10 +26,11 @@ h5, .card-title { color: #444050; font-weight: 500; }
 .form-label { font-size:.8125rem; color:#444050; font-weight:500; }
 
 /* Sidebar */
-.layout-menu { position:fixed; inset:0 auto 0 0; width:var(--menu-w); overflow-y:auto; overscroll-behavior:contain; background:#fff; box-shadow:0 .125rem .5rem rgba(75,70,92,.12); z-index:1040; transition:transform .25s; }
-.app-brand { display:flex; align-items:center; gap:.75rem; padding:1.25rem 1.5rem; }
+.layout-menu { position:fixed; inset:0 auto 0 0; width:var(--menu-w); display:flex; flex-direction:column; overflow:hidden; background:#fff; box-shadow:0 .125rem .5rem rgba(75,70,92,.12); z-index:1040; transition:transform .25s; }
+.app-brand { flex:none; display:flex; align-items:center; gap:.75rem; padding:1.25rem 1.5rem; }
 .brand-logo { width:2rem; height:2rem; border-radius:.5rem; background:linear-gradient(135deg,#7367f0,#9e95f5); color:#fff; display:grid; place-items:center; font-size:1.25rem; }
 .brand-text { font-size:1.375rem; font-weight:700; color:#444050; text-transform:capitalize; }
+.layout-menu > nav { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
 .menu-inner { list-style:none; margin:0; padding:.5rem .75rem; }
 .menu-header { font-size:.75rem; text-transform:uppercase; letter-spacing:.4px; color:#a5a3ae; padding:1.25rem .75rem .5rem; }
 .menu-link { display:flex; align-items:center; gap:.75rem; padding:.55rem .75rem; margin-bottom:.25rem; border-radius:.375rem; color:#5d596c; cursor:pointer; text-decoration:none; }
@@ -413,20 +414,20 @@ details.exc summary { cursor:pointer; font-size:.875rem; }
 
 /* Scrollbar tipis (6px, bulat, tanpa tombol panah) dan senada tema; lebih gelap saat kursor di atas thumb.
    Chrome/Safari memakai ::-webkit-scrollbar, Firefox memakai properti standar. */
-.layout-menu::-webkit-scrollbar, .uat-caselist::-webkit-scrollbar, .dbw-rows::-webkit-scrollbar,
+.layout-menu > nav::-webkit-scrollbar, .uat-caselist::-webkit-scrollbar, .dbw-rows::-webkit-scrollbar,
 .table-responsive::-webkit-scrollbar, pre.result::-webkit-scrollbar { width:6px; height:6px; }
-.layout-menu::-webkit-scrollbar-track, .uat-caselist::-webkit-scrollbar-track, .dbw-rows::-webkit-scrollbar-track,
+.layout-menu > nav::-webkit-scrollbar-track, .uat-caselist::-webkit-scrollbar-track, .dbw-rows::-webkit-scrollbar-track,
 .table-responsive::-webkit-scrollbar-track, pre.result::-webkit-scrollbar-track { background:transparent; }
-.layout-menu::-webkit-scrollbar-button, .uat-caselist::-webkit-scrollbar-button, .dbw-rows::-webkit-scrollbar-button,
+.layout-menu > nav::-webkit-scrollbar-button, .uat-caselist::-webkit-scrollbar-button, .dbw-rows::-webkit-scrollbar-button,
 .table-responsive::-webkit-scrollbar-button, pre.result::-webkit-scrollbar-button { display:none; height:0; width:0; }
-.layout-menu::-webkit-scrollbar-thumb, .uat-caselist::-webkit-scrollbar-thumb, .dbw-rows::-webkit-scrollbar-thumb,
+.layout-menu > nav::-webkit-scrollbar-thumb, .uat-caselist::-webkit-scrollbar-thumb, .dbw-rows::-webkit-scrollbar-thumb,
 .table-responsive::-webkit-scrollbar-thumb { background:#dcdae3; border-radius:3px; }
-.layout-menu::-webkit-scrollbar-thumb:hover, .uat-caselist::-webkit-scrollbar-thumb:hover, .dbw-rows::-webkit-scrollbar-thumb:hover,
+.layout-menu > nav::-webkit-scrollbar-thumb:hover, .uat-caselist::-webkit-scrollbar-thumb:hover, .dbw-rows::-webkit-scrollbar-thumb:hover,
 .table-responsive::-webkit-scrollbar-thumb:hover { background:#b3afc0; }
 pre.result::-webkit-scrollbar-thumb { background:#5b6078; border-radius:3px; }
 pre.result::-webkit-scrollbar-thumb:hover { background:#7a7f99; }
 @-moz-document url-prefix() {  /* khusus Firefox; Chrome mengabaikan blok ini */
-  .layout-menu, .uat-caselist, .dbw-rows, .table-responsive { scrollbar-width:thin; scrollbar-color:#dcdae3 transparent; }
+  .layout-menu > nav, .uat-caselist, .dbw-rows, .table-responsive { scrollbar-width:thin; scrollbar-color:#dcdae3 transparent; }
   pre.result { scrollbar-width:thin; scrollbar-color:#5b6078 transparent; }
 }
 
@@ -439,3 +440,14 @@ pre.result::-webkit-scrollbar-thumb:hover { background:#7a7f99; }
 .uat-flow-item .ti { font-size:1.4rem; color:#7367f0; }
 .uat-flow-item.is-done .ti { color:#28c76f; }
 .uat-flow-item.is-next a { border-color:#7367f0; background:rgba(115,103,240,.06); box-shadow:0 0 0 1px #7367f0; }
+
+/* Panduan per modul */
+.guide-toc .guide-toc-mod { margin-top:.6rem; font-weight:600; color:#4b465c; }
+.guide-toc .guide-toc-mod .ti { margin-right:.4rem; color:#7367f0; }
+.guide-toc .guide-toc-sub { padding-left:1.9rem; }
+.guide-modules { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1rem; }
+.guide-modules a { display:inline-flex; align-items:center; gap:.4rem; padding:.4rem .8rem; border:1px solid #e6e6e8; border-radius:2rem; background:#fff; color:#4b465c; text-decoration:none; font-size:.875rem; }
+.guide-modules a:hover, .guide-modules a:focus-visible { border-color:#7367f0; color:#7367f0; outline:none; }
+.guide-module { display:flex; gap:.75rem; align-items:center; margin:1.75rem 0 1rem; padding-bottom:.6rem; border-bottom:2px solid #e9e7fd; scroll-margin-top:5.5rem; }
+.guide-module:first-of-type { margin-top:0; }
+.guide-module > .ti { font-size:1.75rem; color:#7367f0; flex:none; }

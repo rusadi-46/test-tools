@@ -7,7 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" rel="stylesheet">
-<link href="/static/vuexy-theme.css?v=28" rel="stylesheet">
+<link href="/static/vuexy-theme.css?v=30" rel="stylesheet">
 </head>
 <body>
 <div class="layout-wrapper">
@@ -599,23 +599,33 @@
           <div class="col-lg-3 d-none d-lg-block">
             <nav class="card guide-toc" aria-label="Isi panduan"><div class="card-body">
               <div class="small fw-semibold text-uppercase text-muted mb-2">Isi</div>
-              <a href="#guide" data-g="g-start">Mulai cepat</a>
-              <a href="#guide" data-g="g-quick">Uji cepat 1 endpoint</a>
-              <a href="#guide" data-g="g-scenario">Uji beban dengan scenario</a>
-              <a href="#guide" data-g="g-flow">Alur multi-endpoint</a>
-              <a href="#guide" data-g="g-custom">Locustfile kustom</a>
-              <a href="#guide" data-g="g-quota">Uji overquota</a>
-              <a href="#guide" data-g="g-watch">Watch Redis</a>
-              <a href="#guide" data-g="g-dbwatch">Query DB awal &amp; akhir</a>
-              <a href="#guide" data-g="g-checks">Koneksi &amp; cek DB/Redis</a>
-              <a href="#guide" data-g="g-scale">Beban besar &amp; mesin penguji</a>
-              <a href="#guide" data-g="g-read">Membaca hasil</a>
-              <a href="#guide" data-g="g-cli">CLI &amp; CI</a>
-              <a href="#guide" data-g="g-trouble">Masalah umum</a>
-              <a href="#guide" data-g="g-safe">Keamanan</a>
+              <a href="#guide" data-g="gm-stress" class="guide-toc-mod"><i class="ti ti-bolt" aria-hidden="true"></i>Pengujian Stresstest</a>
+              <a href="#guide" data-g="g-start" class="guide-toc-sub">Mulai cepat</a>
+              <a href="#guide" data-g="g-quick" class="guide-toc-sub">Uji cepat 1 endpoint</a>
+              <a href="#guide" data-g="g-scenario" class="guide-toc-sub">Uji beban dengan scenario</a>
+              <a href="#guide" data-g="g-flow" class="guide-toc-sub">Alur multi-endpoint (extract &amp; SLO per endpoint)</a>
+              <a href="#guide" data-g="g-custom" class="guide-toc-sub">Locustfile kustom</a>
+              <a href="#guide" data-g="g-quota" class="guide-toc-sub">Uji overquota</a>
+              <a href="#guide" data-g="g-scale" class="guide-toc-sub">Beban besar &amp; mesin penguji</a>
+              <a href="#guide" data-g="g-read" class="guide-toc-sub">Membaca hasil</a>
+              <a href="#guide" data-g="g-cli" class="guide-toc-sub">CLI &amp; CI</a>
+              <a href="#guide" data-g="gm-uat" class="guide-toc-mod"><i class="ti ti-checklist" aria-hidden="true"></i>UAT Otomatis</a>
+              <a href="#guide" data-g="g-uat" class="guide-toc-sub">Alur kerja</a>
+              <a href="#guide" data-g="g-uat-import" class="guide-toc-sub">Impor &amp; menyusun step</a>
+              <a href="#guide" data-g="g-uat-run" class="guide-toc-sub">Menjalankan &amp; membaca laporan</a>
+              <a href="#guide" data-g="g-uat-visual" class="guide-toc-sub">Visual regression &amp; responsive</a>
+              <a href="#guide" data-g="gm-data" class="guide-toc-mod"><i class="ti ti-database" aria-hidden="true"></i>Data & Verifikasi</a>
+              <a href="#guide" data-g="g-checks" class="guide-toc-sub">Koneksi &amp; cek DB/Redis</a>
+              <a href="#guide" data-g="g-dbwatch" class="guide-toc-sub">Query DB awal &amp; akhir run</a>
+              <a href="#guide" data-g="g-watch" class="guide-toc-sub">Watch Redis</a>
+              <a href="#guide" data-g="gm-umum" class="guide-toc-mod"><i class="ti ti-help-circle" aria-hidden="true"></i>Umum</a>
+              <a href="#guide" data-g="g-trouble" class="guide-toc-sub">Masalah umum</a>
+              <a href="#guide" data-g="g-safe" class="guide-toc-sub">Keamanan</a>
             </div></nav>
           </div>
           <div class="col-lg-9 guide">
+            <nav class="guide-modules" aria-label="Modul panduan"><a href="#guide" data-g="gm-stress"><i class="ti ti-bolt" aria-hidden="true"></i>Pengujian Stresstest</a><a href="#guide" data-g="gm-uat"><i class="ti ti-checklist" aria-hidden="true"></i>UAT Otomatis</a><a href="#guide" data-g="gm-data"><i class="ti ti-database" aria-hidden="true"></i>Data & Verifikasi</a><a href="#guide" data-g="gm-umum"><i class="ti ti-help-circle" aria-hidden="true"></i>Umum</a></nav>
+            <div class="guide-module" id="gm-stress"><i class="ti ti-bolt" aria-hidden="true"></i><div><h4 class="mb-0">Pengujian Stresstest</h4><div class="text-muted small">Uji beban API dengan Locust: scenario, payload, proxy, dan membaca hasil.</div></div></div>
             <div class="card" id="g-start"><div class="card-body">
               <h5>Mulai cepat</h5>
               <ol>
@@ -699,42 +709,6 @@
               <div class="guide-tip">Reset quota di Redis sebelum tiap run, kalau tidak, run berikutnya langsung ditolak semua.</div>
             </div></div>
 
-            <div class="card" id="g-watch"><div class="card-body">
-              <h5>Watch Redis</h5>
-              <p>Merekam nilai key Redis setiap interval, menampilkan nilai awal, sekarang, perubahan, minimum, dan grafik.</p>
-              <ul>
-                <li><b>Selama run</b>: atur di bagian Watch Redis pada Scenario, atau di langkah 3 untuk Locustfile kustom. Hasil ada di tab <b>Watch Redis</b>.</li>
-                <li><b>Mandiri</b>: menu <a href="#watch">Watch Redis</a>, tanpa uji beban. Berhenti otomatis sesuai waktu yang dipilih.</li>
-                <li>Isi <b>key persis</b> (satu per baris) atau <b>pola</b> seperti <code>*_product_quota_{{today_compact}}_1001_*</code>. Key persis lebih ringan daripada pola.</li>
-                <li>Klik <b>Tes key</b> dulu untuk memastikan key ditemukan.</li>
-                <li><b>Tandai jika &lt;</b> (default 0): key yang pernah di bawah nilai ini ditandai merah dan membuat run Tidak lolos.</li>
-              </ul>
-              <p class="mb-0 small text-muted">Beban ke Redis kecil: satu MGET per interval (minimal 1 detik), pola memakai SCAN berbatas dan tidak pernah KEYS, satu koneksi dengan timeout 2 detik, dan sampling diperlambat otomatis saat Redis error.</p>
-            </div></div>
-
-            <div class="card" id="g-dbwatch"><div class="card-body">
-              <h5>Query DB awal &amp; akhir run</h5>
-              <p>Menjalankan query SELECT dua kali: sesaat sebelum beban dimulai dan setelah run selesai (setelah jeda singkat agar order terakhir tercatat). Tab <b>Query DB</b> menampilkan nilai awal, akhir, selisih, dan baris hasil keduanya.</p>
-              <ul>
-                <li><b>Mode Scenario</b>: Form Scenario bagian <b>Query DB awal &amp; akhir run</b>, atau blok <code>watch_db</code> di YAML. <b>Mode Locustfile</b> (mis. <code>overquota_order.py</code>): langkah 3, bagian <b>Query DB awal &amp; akhir run</b> (disimpan per file di browser). Pilih profil koneksi DB dari menu Koneksi DB &amp; Redis.</li>
-                <li>Angka di kolom pertama baris pertama dipakai untuk selisih. Query yang menghasilkan teks (mis. <code>GROUP BY status</code>) tetap ditampilkan barisnya.</li>
-                <li>Pakai parameter (<code>:ticket_id</code> + <code>params</code>), bukan menempel nilai di SQL.</li>
-                <li>Klik <b>Tes query</b> di bawah tiap query untuk menjalankannya sekali (read-only) dan melihat hasilnya sebelum run.</li>
-                <li>Query error tidak menghentikan run; pesannya tampil di kartu query dan kesimpulan menjadi <b>Perlu ditinjau</b>. Untuk pass/fail otomatis (mis. selisih harus = order sukses), pakai <b>Cek DB</b> dengan <code>expect</code>.</li>
-              </ul>
-              <p class="mb-0 small text-muted">Aman untuk DB yang sedang diuji: hanya dua kali query per item (tanpa polling selama run), satu statement SELECT/WITH/SHOW/EXPLAIN, transaksi read-only lalu rollback, koneksi ditutup setelah dipakai, maks 10 query. Password tidak ikut tersimpan di pesan error.</p>
-            </div></div>
-
-            <div class="card" id="g-checks"><div class="card-body">
-              <h5>Koneksi &amp; cek DB/Redis</h5>
-              <ul>
-                <li>Profil di <a href="#connections">Koneksi DB &amp; Redis</a> menyimpan host dan kredensial secara lokal. Password tidak pernah dikirim balik ke browser; bisa juga diambil dari environment variable.</li>
-                <li>Di scenario cukup tulis <code>connection: nama_profil</code>.</li>
-                <li><a href="#checks">Cek &amp; Query</a> menjalankan cek scenario sekarang, atau query/perintah baca sekali jalan. Hanya perintah baca yang diizinkan (SELECT untuk DB, whitelist perintah Redis).</li>
-                <li>Bila scenario merujuk profil (mis. <code>redis_ticket</code>, <code>db_ticket</code>) yang belum dibuat, halaman Uji Beban, Form Scenario, dan Cek &amp; Query menampilkan peringatan sebelum run. Klik <b>Buat sekarang</b> untuk membuka form koneksi dengan nama dan tipe sudah terisi.</li>
-              </ul>
-            </div></div>
-
             <div class="card" id="g-scale"><div class="card-body">
               <h5>Beban besar &amp; mesin penguji</h5>
               <ul>
@@ -769,6 +743,95 @@
               <p class="mb-0">Exit code 1 bila cek DB/Redis gagal atau Watch Redis menandai key, sehingga bisa dipakai di pipeline CI.</p>
             </div></div>
 
+            <div class="guide-module" id="gm-uat"><i class="ti ti-checklist" aria-hidden="true"></i><div><h4 class="mb-0">UAT Otomatis</h4><div class="text-muted small">Excel UAT Script atau rekaman browser menjadi test otomatis di Chrome, lengkap dengan bukti dan laporan.</div></div></div>
+            <div class="card" id="g-uat"><div class="card-body">
+              <h5>Alur kerja</h5>
+              <p>Mengubah Excel UAT Script (atau rekaman browser) menjadi test otomatis yang berjalan di Chrome, lengkap dengan screenshot dan laporan. Menunya ada di grup <b>UAT Otomasi</b>; halaman <a href="#uat-home">Ringkasan UAT</a> menyorot langkah berikutnya.</p>
+              <ol>
+                <li><b><a href="#uat">Impor UAT Script</a></b>: unggah <code>.xlsx</code>, periksa pratinjau tiap sheet, lalu simpan. Atau buat step lewat <a href="#uat-recorder">Recorder</a>.</li>
+                <li><b><a href="#uat-suites">Test Suites</a></b>: lengkapi aksi, target, dan nilai tiap step sampai case berstatus siap.</li>
+                <li><b>Jalankan</b>: satu case, semua case yang tampil, atau seluruh suite. Pantau di <a href="#uat-live">Live Execution</a>.</li>
+                <li><b><a href="#uat-history">Execution &amp; Laporan</a></b>: lihat hasil per step, bukti, bandingkan dua execution, ekspor HTML/PDF/Excel/JSON.</li>
+              </ol>
+              <div class="guide-tip">Hanya satu execution UAT yang bisa berjalan pada satu waktu. Pass rate = Passed ÷ (Passed + Failed); Skipped dan Cancelled tidak dihitung.</div>
+            </div></div>
+
+            <div class="card" id="g-uat-import"><div class="card-body">
+              <h5>Impor &amp; menyusun step</h5>
+              <ul>
+                <li><b>Impor dinamis</b>: kolom dikenali lewat nama (ID, Nama, Aksi, Target, Nilai, Deskripsi, Hasil diharapkan). Sheet <i>terstruktur</i> berisi aksi; sheet <i>manual</i> (Deskripsi + Hasil diharapkan) menjadi case tanpa aksi; sheet tak dikenali dilaporkan, tidak dibuang. Salah kolom? Ubah mapping di pratinjau.</li>
+                <li><b>Case tanpa aksi</b> dilewati (SKIPPED) saat dijalankan. Isi step-nya di editor atau rekam lewat Recorder.</li>
+                <li><b>Editor step</b>: pilih aksi, bantuan dan contoh tampil di bawah baris. Field wajib divalidasi sebelum simpan. Tanda <b>●</b> di tombol Simpan berarti ada perubahan belum tersimpan; pintasan <kbd>Ctrl</kbd>+<kbd>S</kbd>.</li>
+                <li><b>Format target</b>: <code>teks=Masuk</code>, <code>role=button[name=Masuk]</code>, <code>label=Email</code>, <code>placeholder=Cari</code>, <code>testid=…</code>, <code>alt=…</code>, <code>css=#id</code>, <code>xpath=//a</code>; tanpa prefix dianggap CSS.</li>
+                <li><b>Recorder</b>: membuka Chrome di komputer server, interaksi Anda direkam jadi step. Locator yang tidak unik ditandai dan alternatifnya bisa dipilih. Password tidak direkam, diganti <code>${env:UAT_PASSWORD}</code> yang dibaca dari environment server saat run. Butuh layar, jadi tidak tersedia di Docker.</li>
+                <li><b>Flow</b>: simpan urutan step (mis. Login) lalu sisipkan ke case lain. Isinya disalin, bukan referensi.</li>
+              </ul>
+            </div></div>
+
+            <div class="card" id="g-uat-run"><div class="card-body">
+              <h5>Menjalankan &amp; membaca laporan</h5>
+              <ul>
+                <li><b>Live Execution</b> menampilkan status tiap detik: daftar case, screenshot terakhir, timeline step, log, console, dan network. <b>Pause</b>/<b>Stop</b> berlaku sebelum step berikutnya; step yang sedang jalan diselesaikan dulu.</li>
+                <li>Step gagal: screenshot diambil otomatis, sisa step case itu SKIPPED, run lanjut ke case berikutnya. Gunakan <b>Ulangi yang gagal</b> setelah memperbaiki.</li>
+                <li><b>Riwayat per case</b> ada di editor step. Hasil menyimpan salinan step saat dijalankan, jadi laporan lama tidak berubah walau script diedit.</li>
+                <li><b>Ekspor</b>: HTML (berdiri sendiri), PDF, Excel, JSON. Bukti tersimpan di <code>storage/</code> pada server.</li>
+              </ul>
+              <table class="table table-sm guide-table"><thead><tr><th>Gejala</th><th>Penyebab &amp; solusi</th></tr></thead><tbody>
+                <tr><td>Execution ditolak (409)</td><td>Masih ada execution aktif. Tunggu atau Stop dulu.</td></tr>
+                <tr><td>Step gagal "Timeout"</td><td>Elemen tidak ditemukan. Periksa target; locator yang bertanda tidak unik bisa mengambil elemen yang salah, pilih alternatif di kolom Target.</td></tr>
+                <tr><td><code>variabel environment ... tidak diizinkan</code></td><td>Hanya variabel berawalan <code>UAT_</code> yang bisa dirujuk lewat <code>${env:UAT_...}</code>; set di environment server lalu restart.</td></tr>
+                <tr><td>Upload file ditolak</td><td>File harus berada di folder upload UAT (<code>UAT_UPLOAD_DIR</code>, default <code>data/uat_files</code>).</td></tr>
+                <tr><td>Recorder gagal membuka Chrome</td><td>Server tidak punya layar (VPS/Docker). Rekam di komputer lokal lalu ekspor/atur step di sana.</td></tr>
+              </tbody></table>
+            </div></div>
+
+            <div class="card" id="g-uat-visual"><div class="card-body">
+              <h5>Visual regression &amp; responsive</h5>
+              <ul>
+                <li><b>cek_screenshot</b> dengan nilai <code>nama[,toleransi%]</code> (default 0,1%). Run pertama membuat <i>baseline</i>; run berikutnya membandingkan piksel. Bila berbeda, gambar actual dan diff disimpan sebagai bukti dan step gagal. Bila perubahan disengaja, setujui actual sebagai baseline baru lewat API <code>approve-baseline</code>.</li>
+                <li>Target kosong = seluruh halaman; isi target untuk membandingkan satu elemen. Nama baseline hanya huruf, angka, <code>-</code>, <code>_</code>.</li>
+                <li><b>cek_responsive</b> dengan nilai <code>375x800,768x1024</code> memeriksa tidak ada scroll horizontal di tiap ukuran dan menyimpan screenshot per viewport.</li>
+              </ul>
+            </div></div>
+
+            <div class="guide-module" id="gm-data"><i class="ti ti-database" aria-hidden="true"></i><div><h4 class="mb-0">Data & Verifikasi</h4><div class="text-muted small">Koneksi DB/Redis, cek data sebelum dan sesudah uji, serta pemantauan key Redis.</div></div></div>
+            <div class="card" id="g-checks"><div class="card-body">
+              <h5>Koneksi &amp; cek DB/Redis</h5>
+              <ul>
+                <li>Profil di <a href="#connections">Koneksi DB &amp; Redis</a> menyimpan host dan kredensial secara lokal. Password tidak pernah dikirim balik ke browser; bisa juga diambil dari environment variable.</li>
+                <li>Di scenario cukup tulis <code>connection: nama_profil</code>.</li>
+                <li><a href="#checks">Cek &amp; Query</a> menjalankan cek scenario sekarang, atau query/perintah baca sekali jalan. Hanya perintah baca yang diizinkan (SELECT untuk DB, whitelist perintah Redis).</li>
+                <li>Bila scenario merujuk profil (mis. <code>redis_ticket</code>, <code>db_ticket</code>) yang belum dibuat, halaman Uji Beban, Form Scenario, dan Cek &amp; Query menampilkan peringatan sebelum run. Klik <b>Buat sekarang</b> untuk membuka form koneksi dengan nama dan tipe sudah terisi.</li>
+              </ul>
+            </div></div>
+
+            <div class="card" id="g-dbwatch"><div class="card-body">
+              <h5>Query DB awal &amp; akhir run</h5>
+              <p>Menjalankan query SELECT dua kali: sesaat sebelum beban dimulai dan setelah run selesai (setelah jeda singkat agar order terakhir tercatat). Tab <b>Query DB</b> menampilkan nilai awal, akhir, selisih, dan baris hasil keduanya.</p>
+              <ul>
+                <li><b>Mode Scenario</b>: Form Scenario bagian <b>Query DB awal &amp; akhir run</b>, atau blok <code>watch_db</code> di YAML. <b>Mode Locustfile</b> (mis. <code>overquota_order.py</code>): langkah 3, bagian <b>Query DB awal &amp; akhir run</b> (disimpan per file di browser). Pilih profil koneksi DB dari menu Koneksi DB &amp; Redis.</li>
+                <li>Angka di kolom pertama baris pertama dipakai untuk selisih. Query yang menghasilkan teks (mis. <code>GROUP BY status</code>) tetap ditampilkan barisnya.</li>
+                <li>Pakai parameter (<code>:ticket_id</code> + <code>params</code>), bukan menempel nilai di SQL.</li>
+                <li>Klik <b>Tes query</b> di bawah tiap query untuk menjalankannya sekali (read-only) dan melihat hasilnya sebelum run.</li>
+                <li>Query error tidak menghentikan run; pesannya tampil di kartu query dan kesimpulan menjadi <b>Perlu ditinjau</b>. Untuk pass/fail otomatis (mis. selisih harus = order sukses), pakai <b>Cek DB</b> dengan <code>expect</code>.</li>
+              </ul>
+              <p class="mb-0 small text-muted">Aman untuk DB yang sedang diuji: hanya dua kali query per item (tanpa polling selama run), satu statement SELECT/WITH/SHOW/EXPLAIN, transaksi read-only lalu rollback, koneksi ditutup setelah dipakai, maks 10 query. Password tidak ikut tersimpan di pesan error.</p>
+            </div></div>
+
+            <div class="card" id="g-watch"><div class="card-body">
+              <h5>Watch Redis</h5>
+              <p>Merekam nilai key Redis setiap interval, menampilkan nilai awal, sekarang, perubahan, minimum, dan grafik.</p>
+              <ul>
+                <li><b>Selama run</b>: atur di bagian Watch Redis pada Scenario, atau di langkah 3 untuk Locustfile kustom. Hasil ada di tab <b>Watch Redis</b>.</li>
+                <li><b>Mandiri</b>: menu <a href="#watch">Watch Redis</a>, tanpa uji beban. Berhenti otomatis sesuai waktu yang dipilih.</li>
+                <li>Isi <b>key persis</b> (satu per baris) atau <b>pola</b> seperti <code>*_product_quota_{{today_compact}}_1001_*</code>. Key persis lebih ringan daripada pola.</li>
+                <li>Klik <b>Tes key</b> dulu untuk memastikan key ditemukan.</li>
+                <li><b>Tandai jika &lt;</b> (default 0): key yang pernah di bawah nilai ini ditandai merah dan membuat run Tidak lolos.</li>
+              </ul>
+              <p class="mb-0 small text-muted">Beban ke Redis kecil: satu MGET per interval (minimal 1 detik), pola memakai SCAN berbatas dan tidak pernah KEYS, satu koneksi dengan timeout 2 detik, dan sampling diperlambat otomatis saat Redis error.</p>
+            </div></div>
+
+            <div class="guide-module" id="gm-umum"><i class="ti ti-help-circle" aria-hidden="true"></i><div><h4 class="mb-0">Umum</h4><div class="text-muted small">Masalah yang sering muncul dan catatan keamanan untuk semua modul.</div></div></div>
             <div class="card" id="g-trouble"><div class="card-body">
               <h5>Masalah umum</h5>
               <table class="table table-sm guide-table"><thead><tr><th>Gejala</th><th>Penyebab &amp; solusi</th></tr></thead><tbody>
@@ -886,7 +949,7 @@
 <div class="toast-container position-fixed bottom-0 end-0 p-3"><div id="toast" class="toast align-items-center border-0" role="alert"><div class="d-flex"><div class="toast-body" id="toastBody"></div><button class="btn-close me-2 m-auto" data-bs-dismiss="toast"></button></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-<script src="/static/app.js?v=18"></script>
+<script src="/static/app.js?v=20"></script>
 <script src="/static/watch.js?v=18"></script>
 <script src="/static/livewatch.js?v=18"></script>
 <script src="/static/connections.js?v=18"></script>
