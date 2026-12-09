@@ -8,7 +8,7 @@ Aplikasi stress test berbasis [Locust](https://docs.locust.io) dengan UI web ber
 
 - **Endpoint dinamis**: tambah/ubah/nonaktifkan endpoint, bobot, header, query, body, dan validasi respons lewat scenario.
 - **Proxy / tanpa proxy / campuran**: `none`, `proxy`, atau `mixed` (sebagian user lewat proxy). Hasil mixed dipisah per rute (`nama [direct]` vs `nama [proxy]`) dalam satu run, jadi perbandingannya adil.
-- **Kombinasi payload**: `items` (daftar data), atau `combine` (semua kombinasi dari beberapa variabel), berurutan atau acak. Template `{{var}}`, plus `{{uuid}}`, `{{email}}`, `{{seq}}`, `{{now}}`, `{{now_ms}}`, `{{rand_int:1:100}}`, `{{rand_str:12}}`.
+- **Kombinasi payload**: `items` (daftar data), atau `combine` (semua kombinasi dari beberapa variabel), berurutan atau acak. Template `{{var}}`, plus `{{uuid}}`, `{{email}}`, `{{seq}}`, `{{now}}`, `{{now_ms}}`, `{{today}}`, `{{today_compact}}` (YYYYMMDD), `{{rand_int:1:100}}`, `{{rand_str:12}}`.
 - **Cek langsung ke DB dan Redis** sebelum dan sesudah test, dengan evaluasi otomatis (mis. jumlah order baru di DB harus sama dengan jumlah respons 201).
 
 ## Menu UI
@@ -16,7 +16,7 @@ Aplikasi stress test berbasis [Locust](https://docs.locust.io) dengan UI web ber
 | Menu | Fungsi |
 |---|---|
 | Uji Beban | Sumber uji: **1 endpoint** (uji cepat, bisa tempel cURL), **Scenario**, atau **Locustfile**. Preset Smoke/Load/Stress/Soak atau atur users/spawn rate/durasi/rute proxy; progres run dan kesimpulan otomatis (lolos / perlu ditinjau / tidak lolos). Tab hasil mengikuti UI Locust: Statistik (per endpoint + total), Grafik (total, dan per endpoint: Req/s, p95, Gagal/s dalam satu grafik bergaris per endpoint atau satu endpoint saja), Kegagalan, Exceptions, Rasio, Log, Unduh (CSV + laporan), ditambah Tahap & Kuota, Verifikasi SLO/DB/Redis, dan Mesin Penguji |
-| Scenario (Form / YAML) | Edit scenario lewat form (host, header, proxy + tes proxy, endpoint, payload, SLO, cek, Watch Redis, Query DB awal & akhir run) atau sebagai teks YAML; keduanya sinkron. Ada baris "lompat ke bagian" |
+| Scenario (Form / YAML) | Edit scenario lewat form (host, header, proxy + tes proxy, endpoint, payload, SLO, cek, Watch Redis, Query DB awal & akhir run) atau sebagai teks YAML; keduanya sinkron (lihat [Form dan YAML](#form-dan-yaml)). Ada baris "lompat ke bagian" |
 | Koneksi DB & Redis | Profil koneksi bernama (host, port, user, password atau env), tombol tes koneksi |
 | Watch Redis | Pantau key Redis tanpa uji beban (uji manual, callback). Satu pemantau aktif, berhenti otomatis 5 menit–8 jam |
 | Panduan | Panduan penggunaan di dalam aplikasi: alur kerja, membaca hasil, masalah umum |
@@ -140,7 +140,7 @@ uvicorn demo.mock_api:app --port 9000 &                  # API contoh (SQLite + 
 python -m stresstest run scenarios/demo.yaml -u 20 -r 5 -t 20s --proxy-mode mixed
 ```
 
-Tanpa UI, `run` mengembalikan exit code 1 bila ada cek DB/Redis yang gagal, jadi cocok dipakai di CI.
+Tanpa UI, `run` mengembalikan exit code 1 bila run gagal, ada cek DB/Redis yang gagal, atau Watch Redis menandai key, jadi cocok dipakai di CI. Opsi: `-u` users, `-r` spawn rate, `-t` durasi, `-p` proses, `--proxy-mode none|proxy|mixed`, `--no-checks`, `--report file.html|.md`.
 
 ## Scenario
 
@@ -148,14 +148,27 @@ Lihat `scenarios/demo.yaml` (berkomentar lengkap). Ringkasnya:
 
 | Bagian | Isi |
 |---|---|
-| `host`, `headers`, `wait_min/max`, `verify_tls` | Target dan pengaturan global |
+| `name`, `host`, `headers`, `cookies`, `wait_min/max`, `verify_tls` | Target dan pengaturan global |
+| `flow`, `http_client` | `random`/`sequence`; `fast` (default)/`standard` |
 | `proxy` | `mode: none/proxy/mixed`, `ratio`, `urls` (boleh `${PROXY_URL}`) |
-| `endpoints[]` | `name`, `method`, `path`, `weight`, `enabled`, `headers`, `query`, `payload`, `expect_status`, `expect_json`, `expect_text`, `timeout` |
-| `payload` | `mode: none/items/combine`, `order: sequential/random`, `items`, `variables`, `body`, `body_type: json/form/raw` |
+| `endpoints[]` | `name`, `method`, `path`, `weight`, `enabled`, `auth`, `headers`, `cookies`, `query`, `payload`, `timeout`, `expect_status`, `expect_json`, `expect_text`, `throttle_status`, `throttle_json`, `extract`, `slo` |
+| `payload` | `mode: none/items/combine`, `order: sequential/random`, `items`, `variables`, `max_combinations`, `body`, `body_type: json/form/raw` |
 | `thresholds` | `max_fail_pct`, `max_p95_ms`, `max_avg_ms` (SLO, dievaluasi di akhir run) |
-| `checks[]` | `type: db` (query `SELECT`) atau `type: redis` (perintah baca); target lewat `connection:` atau `url:`; `expect` opsional |
+| `shape` | Pola beban, lihat [Pola beban](#pola-beban-login-dan-laporan-tahap) |
+| `auth` | Login sekali per user: `type: login`, `login: {method, path, headers, body, body_type, credentials, token_path, expect_status, expect_cookie, timeout}`, `header`, `prefix`, `refresh_on_status`, `refresh_every_seconds` |
+| `checks[]` | `type: db` (query `SELECT` + `params`) atau `type: redis` (perintah baca + `field`); target lewat `connection:` atau `url:`; `expect` opsional |
+| `watch`, `watch_db` | Lihat [Watch Redis](#watch-redis) dan [Query DB](#query-db-awal--akhir-run-watch_db) |
 
-`expect: {mode: delta, op: "==", value: "@success:create_order"}` membandingkan selisih nilai sesudah-sebelum dengan jumlah request sukses endpoint `create_order`. Referensi lain: `@requests:<endpoint>`, `@failures:<endpoint>`, `@throttled:<endpoint>`. Key/baris yang belum ada dihitung 0.
+### Form dan YAML
+
+Semua field di atas bisa diisi lewat Form Scenario. Form membaca ulang isi editor YAML setiap kali halaman Form dibuka, dan menulis kembali ke YAML (dengan validasi server) setiap kali ada isian yang diubah. Yang perlu diketahui saat dipakai bersama tim:
+
+- **Komentar YAML hilang** begitu ada perubahan lewat Form, karena YAML ditulis ulang dari data. Simpan versi berkomentar di `scenarios/` dan edit lewat tab YAML bila komentarnya ingin dipertahankan.
+- Nilai default tidak ditulis (mis. `weight: 1`, `enabled: true`, `flow: random`), dan field yang tidak berlaku untuk pilihan saat ini dibuang (mis. `items` saat `payload.mode: none`, `ratio` saat `proxy.mode` bukan `mixed`, field `shape` milik tipe lain).
+- `params` pada Query DB awal & akhir (`watch_db`) hanya ditampilkan di Form dan diubah lewat YAML.
+- Field JSON yang tidak valid di Form tidak disinkronkan; pesan errornya muncul di atas form dan YAML tetap versi terakhir yang valid.
+
+`expect: {mode: delta, op: "==", value: "@success:create_order"}` membandingkan selisih nilai sesudah-sebelum dengan jumlah request sukses endpoint `create_order`. Referensi lain: `@requests:<endpoint>`, `@failures:<endpoint>`, `@throttled:<endpoint>`; awali `-` (mis. `-@success:order`) untuk counter yang turun seperti sisa quota. Key/baris yang belum ada dihitung 0.
 
 ## Keamanan
 
@@ -215,5 +228,3 @@ Hasil run menampilkan grafik user/RPS dan p95/gagal%, serta **laporan per tahap*
 - **Cookies**: `cookies:` di level scenario atau endpoint (endpoint menimpa; nilai boleh `{{var}}` dan `${ENV}`). Cookie dari `Set-Cookie` (mis. login sesi) disimpan otomatis per user. Untuk login berbasis cookie, kosongkan `token_path` dan isi `login.expect_cookie: [sid]`.
 - **Multi endpoint**: `flow: random` (acak sesuai `weight`) atau `flow: sequence` (tiap user menjalankan endpoint aktif berurutan sesuai daftar, lalu mengulang).
 - **Responsif**: menu geser dengan backdrop di layar kecil, tabel bisa digulir, form dan kartu menyesuaikan lebar.
-# test-tools
-# test-tools
