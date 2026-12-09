@@ -7,17 +7,25 @@
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" rel="stylesheet">
-<link href="/static/vuexy-theme.css?v=18" rel="stylesheet">
+<link href="/static/vuexy-theme.css?v=28" rel="stylesheet">
 </head>
 <body>
 <div class="layout-wrapper">
   <aside class="layout-menu" id="menu">
     <div class="app-brand"><span class="brand-logo"><i class="ti ti-bolt"></i></span><span class="brand-text">TestForge</span></div>
+    <nav aria-label="Menu utama">
     <ul class="menu-inner">
       <li class="menu-header">Pengujian</li>
       <li><a class="menu-link active" data-page="run" href="#run"><i class="ti ti-player-play" aria-hidden="true"></i><span>Uji Beban</span><span class="live-dot" id="liveDot" hidden title="Run sedang berjalan"></span></a></li>
       <li><a class="menu-link" data-page="builder" data-group="scenario" href="#scenario-form"><i class="ti ti-file-settings" aria-hidden="true"></i><span>Scenario</span></a></li>
       <li><a class="menu-link" data-page="history" href="#history"><i class="ti ti-history" aria-hidden="true"></i><span>Riwayat</span></a></li>
+      <li class="menu-header">UAT Otomasi</li>
+      <li><a class="menu-link" data-page="uathome" href="#uat-home"><i class="ti ti-layout-dashboard" aria-hidden="true"></i><span>Ringkasan UAT</span></a></li>
+      <li><a class="menu-link" data-page="uat" href="#uat"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i><span>Impor UAT Script</span></a></li>
+      <li><a class="menu-link" data-page="uatsuites" href="#uat-suites"><i class="ti ti-list-check" aria-hidden="true"></i><span>Test Suites</span></a></li>
+      <li><a class="menu-link" data-page="uatrec" href="#uat-recorder"><i class="ti ti-video" aria-hidden="true"></i><span>Recorder</span><span class="live-dot" id="recDot" hidden title="Sedang merekam"></span></a></li>
+      <li><a class="menu-link" data-page="uatlive" href="#uat-live"><i class="ti ti-activity" aria-hidden="true"></i><span>Live Execution</span><span class="live-dot" id="uatDot" hidden title="Execution UAT berjalan"></span></a></li>
+      <li><a class="menu-link" data-page="uathistory" href="#uat-history"><i class="ti ti-report-analytics" aria-hidden="true"></i><span>Execution &amp; Laporan</span></a></li>
       <li class="menu-header">Data &amp; Verifikasi</li>
       <li><a class="menu-link" data-page="conns" href="#connections"><i class="ti ti-plug-connected" aria-hidden="true"></i><span>Koneksi DB &amp; Redis</span></a></li>
       <li><a class="menu-link" data-page="watch" href="#watch"><i class="ti ti-eye" aria-hidden="true"></i><span>Watch Redis</span><span class="live-dot" id="lwDot" hidden title="Pemantau aktif"></span></a></li>
@@ -25,12 +33,13 @@
       <li class="menu-header">Bantuan</li>
       <li><a class="menu-link" data-page="guide" href="#guide"><i class="ti ti-book" aria-hidden="true"></i><span>Panduan</span></a></li>
     </ul>
+    </nav>
   </aside>
 
   <div class="menu-backdrop" id="menuBackdrop"></div>
   <div class="layout-page">
     <nav class="layout-navbar">
-      <button class="btn btn-icon d-lg-none" id="menuToggle" aria-label="Buka menu navigasi" aria-controls="menu"><i class="ti ti-menu-2 fs-4" aria-hidden="true"></i></button>
+      <button class="btn btn-icon d-lg-none" id="menuToggle" aria-label="Buka menu navigasi" aria-controls="menu" aria-expanded="false"><i class="ti ti-menu-2 fs-4" aria-hidden="true"></i></button>
       <button class="btn btn-icon d-none d-lg-inline-flex" id="menuCollapse" aria-controls="menu" aria-pressed="false" aria-label="Ciutkan menu navigasi" title="Ciutkan menu"><i class="ti ti-layout-sidebar-left-collapse fs-4" aria-hidden="true"></i></button>
       <div class="navbar-title" id="pageTitle">Uji Beban</div>
       <div class="ms-auto d-flex align-items-center gap-2">
@@ -41,6 +50,212 @@
     </nav>
 
     <main class="content">
+      <!-- ============ UAT: TEST SUITES + EDITOR STEP ============ -->
+      <section id="page-uatsuites" hidden>
+        <div class="row g-4">
+          <div class="col-12">
+            <div class="card">
+              <div class="card-header pb-2"><h5 class="card-title mb-0">Test Suites</h5>
+                <div class="text-muted small mt-1">Pilih test case lalu isi aksi, target, dan nilai tiap step agar bisa dijalankan di browser.</div></div>
+              <div class="card-body">
+                <div class="row g-2">
+                  <div class="col-12 col-md-6 col-xl-3"><label class="form-label" for="uatSuiteSel">Suite</label><select class="form-select" id="uatSuiteSel"></select></div>
+                  <div class="col-12 col-md-6 col-xl-4"><label class="form-label" for="uatSearch">Cari</label><input class="form-control" id="uatSearch" type="search" placeholder="Kode, nama, atau teks langkah"></div>
+                  <div class="col-12 col-md-6 col-xl-2"><label class="form-label" for="uatFilter">Tampilkan</label><select class="form-select" id="uatFilter"><option value="">Semua</option><option value="ready">Siap dijalankan</option><option value="todo">Belum diimplementasi</option></select></div>
+                  <div class="col-12 col-md-6 col-xl-3"><label class="form-label" for="uatRunCmd">Jalankan di browser</label><input class="form-control mono" id="uatRunCmd" readonly aria-describedby="uatRunHelp"></div>
+                </div>
+                <div class="form-text" id="uatRunHelp">Perintah CLI setara untuk dijalankan di terminal; atau jalankan langsung dari tombol di bawah.</div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+                  <button class="btn btn-primary btn-sm" id="uatRunAll" type="button"><i class="ti ti-player-play me-1" aria-hidden="true"></i>Jalankan semua</button>
+                  <button class="btn btn-label-primary btn-sm" id="uatRunShown" type="button"><i class="ti ti-filter me-1" aria-hidden="true"></i>Jalankan yang tampil <span class="badge bg-label-primary ms-1" id="uatRunShownN">0</span></button>
+                  <div class="form-check form-switch ms-md-2 mb-0"><input class="form-check-input" type="checkbox" role="switch" id="uatHeaded"><label class="form-check-label small" for="uatHeaded">Tampilkan jendela Chrome (headed, di komputer server)</label></div>
+                  <select class="form-select form-select-sm w-auto" id="uatShotMode" aria-label="Mode screenshot"><option value="failure">Screenshot: saat gagal</option><option value="every_step">Screenshot: tiap step</option><option value="none">Screenshot: tidak ada</option></select>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-lg-5 col-xl-4">
+            <div class="card"><div class="card-header pb-2"><h5 class="card-title mb-0">Test case <span class="badge bg-label-secondary ms-1" id="uatCaseCount">0</span></h5></div>
+              <div class="uat-caselist" id="uatCases" role="listbox" aria-label="Daftar test case"></div></div>
+          </div>
+          <div class="col-12 col-lg-7 col-xl-8" id="uatEditorCol">
+            <div class="card"><div class="card-body" id="uatEditor"><span class="text-muted small">Pilih test case di daftar.</span></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ UAT: LIVE EXECUTION ============ -->
+      <section id="page-uatlive" hidden>
+        <div class="row g-3 mb-3">
+          <div class="col-12"><div class="card"><div class="card-body">
+            <div class="d-flex flex-wrap align-items-start gap-3">
+              <div class="min-w-0 flex-fill">
+                <div class="d-flex flex-wrap align-items-center gap-2"><h5 class="mb-0" id="lvTitle">Belum ada execution</h5><span class="badge bg-label-secondary" id="lvStatus">idle</span></div>
+                <div class="small text-muted mt-1 lv-meta" id="lvMeta">Mulai dari menu Test Suites.</div>
+              </div>
+              <div class="d-flex flex-wrap gap-2" role="group" aria-label="Kontrol execution">
+                <button class="btn btn-label-secondary btn-sm" id="lvPause" type="button" disabled><i class="ti ti-player-pause me-1" aria-hidden="true"></i>Pause</button>
+                <button class="btn btn-label-secondary btn-sm" id="lvResume" type="button" disabled hidden><i class="ti ti-player-play me-1" aria-hidden="true"></i>Resume</button>
+                <button class="btn btn-label-danger btn-sm" id="lvStop" type="button" disabled><i class="ti ti-player-stop me-1" aria-hidden="true"></i>Stop</button>
+                <button class="btn btn-label-secondary btn-sm" id="lvReport" type="button" disabled><i class="ti ti-report me-1" aria-hidden="true"></i>Laporan</button>
+                <button class="btn btn-label-primary btn-sm" id="lvRetry" type="button" disabled><i class="ti ti-refresh me-1" aria-hidden="true"></i>Ulangi yang gagal</button>
+              </div>
+            </div>
+            <div class="lv-counters mt-3" id="lvCounters"></div>
+            <div class="lv-now mt-2 small" id="lvNow" aria-live="polite"></div>
+          </div></div></div>
+        </div>
+        <div class="row g-3">
+          <div class="col-12 col-lg-3 order-2 order-lg-1"><div class="card h-100"><div class="card-header pb-2"><h5 class="card-title mb-0">Test case</h5></div>
+            <div class="uat-caselist lv-cases" id="lvCases" role="listbox" aria-label="Test case dalam execution"></div></div></div>
+          <div class="col-12 col-lg-5 order-1 order-lg-2"><div class="card h-100"><div class="card-header pb-2"><h5 class="card-title mb-0">Browser</h5>
+              <div class="small text-muted lv-url" id="lvUrl">-</div></div>
+            <div class="card-body pt-2"><div class="lv-preview" id="lvPreview"><span class="text-muted small">Preview muncul setelah step pertama selesai.</span></div>
+              <div class="form-text">Preview adalah screenshot terakhir (diperbarui tiap step), bukan video streaming.</div></div></div></div>
+          <div class="col-12 col-lg-4 order-3"><div class="card h-100"><div class="card-header pb-2"><h5 class="card-title mb-0">Step</h5><div class="small text-muted" id="lvStepHead"></div></div>
+            <div class="card-body pt-2" id="lvSteps"><span class="text-muted small">Pilih test case.</span></div></div></div>
+        </div>
+        <div class="row g-3 mt-0"><div class="col-12"><div class="card">
+          <div class="card-body">
+            <ul class="nav nav-tabs run-tabs" role="tablist">
+              <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#lvTabLog" type="button" role="tab">Log</button></li>
+              <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#lvTabCon" type="button" role="tab">Console <span class="badge rounded-pill bg-label-secondary ms-1" id="lvCntCon">0</span></button></li>
+              <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#lvTabNet" type="button" role="tab">Network <span class="badge rounded-pill bg-label-secondary ms-1" id="lvCntNet">0</span></button></li>
+              <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#lvTabTime" type="button" role="tab">Waktu</button></li>
+            </ul>
+            <div class="tab-content pt-3">
+              <div class="tab-pane fade show active" id="lvTabLog"><pre class="result lv-log" id="lvLog" tabindex="0"></pre></div>
+              <div class="tab-pane fade" id="lvTabCon"><pre class="result lv-log" id="lvCon" tabindex="0"></pre></div>
+              <div class="tab-pane fade" id="lvTabNet"><pre class="result lv-log" id="lvNet" tabindex="0"></pre></div>
+              <div class="tab-pane fade" id="lvTabTime"><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Test case</th><th class="text-end">Step</th><th class="text-end">Durasi</th></tr></thead><tbody id="lvTime"></tbody></table></div></div>
+            </div>
+          </div></div></div></div>
+      </section>
+
+      <!-- ============ UAT: RIWAYAT, DETAIL, LAPORAN ============ -->
+      <section id="page-uathistory" hidden>
+        <div id="uhList" class="card">
+          <div class="card-header pb-2 d-flex flex-wrap align-items-center gap-2"><h5 class="card-title mb-0 me-auto">Riwayat execution</h5>
+            <button class="btn btn-label-primary btn-sm" id="uhCompareBtn" type="button" disabled><i class="ti ti-git-compare me-1" aria-hidden="true"></i>Bandingkan <span id="uhCompareN">(0/2)</span></button>
+            <button class="btn btn-label-secondary btn-sm" id="uhRefresh" type="button" aria-label="Muat ulang"><i class="ti ti-refresh" aria-hidden="true"></i></button></div>
+          <div class="card-body pt-0"><div class="table-responsive"><table class="table hist-table mb-0">
+            <thead><tr><th class="hist-check"><span class="visually-hidden">Pilih</span></th><th>Suite</th><th>Status</th><th>Hasil</th><th class="d-none d-md-table-cell">Mulai</th><th></th></tr></thead>
+            <tbody id="uhRows"><tr><td colspan="6" class="text-muted">Memuat…</td></tr></tbody></table></div></div>
+        </div>
+        <div id="uhDetail" hidden>
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <button class="btn btn-label-secondary btn-sm" data-uh-back type="button"><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>Kembali</button>
+            <div class="ms-auto d-flex flex-wrap gap-2" id="uhExports" role="group" aria-label="Ekspor laporan">
+              <button class="btn btn-label-primary btn-sm" data-uh-export="html" type="button">HTML</button>
+              <button class="btn btn-label-primary btn-sm" data-uh-export="pdf" type="button">PDF</button>
+              <button class="btn btn-label-primary btn-sm" data-uh-export="xlsx" type="button">Excel</button>
+              <button class="btn btn-label-primary btn-sm" data-uh-export="json" type="button">JSON</button></div></div>
+          <div class="card mb-3"><div class="card-body" id="uhSummary"></div></div>
+          <div class="card"><div class="card-header pb-2 d-flex flex-wrap align-items-center gap-2"><h5 class="card-title mb-0 me-auto">Test case</h5>
+            <select class="form-select form-select-sm w-auto" id="uhFilter" aria-label="Filter status"><option value="">Semua status</option><option>FAILED</option><option>PASSED</option><option>SKIPPED</option><option>CANCELLED</option></select></div>
+            <div class="card-body pt-0" id="uhCases"></div></div>
+        </div>
+        <div id="uhCompare" hidden>
+          <button class="btn btn-label-secondary btn-sm mb-3" data-uh-back type="button"><i class="ti ti-arrow-left me-1" aria-hidden="true"></i>Kembali</button>
+          <div class="card"><div class="card-header pb-2"><h5 class="card-title mb-0">Perbandingan execution</h5><div class="small text-muted mt-1" id="uhCmpHead"></div></div>
+            <div class="card-body pt-0"><div class="d-flex flex-wrap gap-2 mb-2" id="uhCmpSum"></div>
+              <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Kode</th><th>Nama</th><th>Lama</th><th>Baru</th><th>Perubahan</th></tr></thead><tbody id="uhCmpRows"></tbody></table></div></div></div>
+        </div>
+      </section>
+
+      <!-- ============ UAT: RECORDER ============ -->
+      <section id="page-uatrec" hidden>
+        <div class="row g-4">
+          <div class="col-12"><div class="card">
+            <div class="card-header pb-2"><h5 class="card-title mb-0">Recorder</h5>
+              <div class="text-muted small mt-1">Chrome terbuka dan Anda berinteraksi seperti biasa; klik, isian, pilihan, dan navigasi diubah menjadi step. Field password tidak pernah direkam: diganti <span class="mono">${env:UAT_PASSWORD}</span> yang dibaca dari environment saat dijalankan.</div></div>
+            <div class="card-body">
+              <div class="row g-2 align-items-end">
+                <div class="col-12 col-lg-6"><label class="form-label" for="recUrl">URL awal</label><input class="form-control" id="recUrl" type="url" placeholder="https://staging.example.com/" autocomplete="off"></div>
+                <div class="col-12 col-sm-6 col-lg-3"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="recAssert" checked><label class="form-check-label small" for="recAssert">Tambah <span class="mono">cek_url</span> otomatis setelah navigasi</label></div></div>
+                <div class="col-12 col-sm-6 col-lg-3 d-flex gap-2">
+                  <button class="btn btn-primary flex-fill" id="recStart" type="button"><i class="ti ti-player-record me-1" aria-hidden="true"></i>Mulai merekam</button>
+                  <button class="btn btn-label-danger flex-fill" id="recStop" type="button" disabled><i class="ti ti-player-stop me-1" aria-hidden="true"></i>Berhenti</button></div>
+              </div>
+              <div class="form-text mt-2">Chrome dibuka di komputer tempat server berjalan (mode headed), jadi perekaman hanya praktis bila server berjalan di komputer Anda. Hanya frame utama dan satu tab yang direkam.</div>
+              <div class="mt-2"><span class="badge bg-label-secondary" id="recStatus">idle</span> <span class="small text-danger" id="recError"></span></div>
+            </div></div></div>
+          <div class="col-12"><div class="card">
+            <div class="card-header pb-2 d-flex flex-wrap align-items-center gap-2"><h5 class="card-title mb-0 me-auto">Step hasil rekaman <span class="badge bg-label-secondary ms-1" id="recCount">0</span></h5>
+              <button class="btn btn-label-secondary btn-sm" id="recAdd" type="button" disabled><i class="ti ti-plus me-1" aria-hidden="true"></i>Step</button></div>
+            <div class="card-body pt-2">
+              <div id="recSteps"><span class="text-muted small">Belum ada rekaman.</span></div>
+              <div class="mt-2" data-steps-owner="rec"><div class="uat-flowbar" data-flowbar="rec"><select class="form-select form-select-sm" data-flow-sel aria-label="Flow tersimpan"><option value="">Flow tersimpan…</option></select>
+  <button class="btn btn-label-secondary btn-sm" data-flow-insert type="button"><i class="ti ti-arrow-bar-to-down me-1" aria-hidden="true"></i>Sisipkan</button>
+  <button class="btn btn-label-secondary btn-sm" data-flow-save type="button"><i class="ti ti-bookmark-plus me-1" aria-hidden="true"></i>Simpan sebagai flow</button>
+  <button class="btn btn-label-danger btn-sm" data-flow-del type="button" aria-label="Hapus flow terpilih"><i class="ti ti-trash" aria-hidden="true"></i></button></div></div>
+            </div></div></div>
+          <div class="col-12"><div class="card">
+            <div class="card-header pb-2"><h5 class="card-title mb-0">Simpan sebagai test case</h5></div>
+            <div class="card-body"><div class="row g-2">
+              <div class="col-12 col-md-6 col-xl-4"><label class="form-label" for="recSuite">Suite tujuan</label><select class="form-select" id="recSuite"></select></div>
+              <div class="col-12 col-md-6 col-xl-4 rec-newsuite"><label class="form-label" for="recProject">Project (suite baru)</label><input class="form-control" id="recProject" maxlength="200" placeholder="mis. B2C PWA"></div>
+              <div class="col-12 col-md-6 col-xl-4 rec-newsuite"><label class="form-label" for="recSuiteName">Nama suite baru</label><input class="form-control" id="recSuiteName" maxlength="200" value="Rekaman"></div>
+              <div class="col-12 col-md-4 col-xl-3"><label class="form-label" for="recCode">Kode case</label><input class="form-control" id="recCode" maxlength="200" placeholder="REC-001"></div>
+              <div class="col-12 col-md-8 col-xl-5"><label class="form-label" for="recName">Nama case</label><input class="form-control" id="recName" maxlength="1000"></div>
+              <div class="col-12 col-xl-4 d-flex align-items-end gap-2">
+                <button class="btn btn-label-primary flex-fill" id="recSave" type="button" disabled>Simpan</button>
+                <button class="btn btn-primary flex-fill" id="recReplay" type="button" disabled><i class="ti ti-player-play me-1" aria-hidden="true"></i>Simpan &amp; replay</button></div>
+            </div></div></div></div>
+        </div>
+      </section>
+
+      <!-- ============ UAT: RINGKASAN ============ -->
+      <section id="page-uathome" hidden>
+        <div class="card mb-4"><div class="card-body">
+          <h5 class="mb-1">Alur kerja UAT otomasi</h5>
+          <p class="text-muted small mb-3">Ikuti urutan ini; kartu yang disorot adalah langkah berikutnya.</p>
+          <ol class="uat-flow" id="uhFlow"></ol>
+        </div></div>
+        <div class="row g-3" id="uhStats"></div>
+        <div class="card mt-4" id="uhLast" hidden><div class="card-body"></div></div>
+      </section>
+
+      <!-- ============ UAT: IMPOR ============ -->
+      <section id="page-uat" hidden>
+        <div class="row g-4">
+          <div class="col-12">
+            <div class="card">
+              <div class="card-header pb-2"><h5 class="card-title mb-0">Impor UAT Script (Excel)</h5>
+                <div class="text-muted small mt-1">Format dikenali otomatis per sheet (kolom Aksi/Target/Nilai atau tabel manual Description &amp; Expected). Hasil bisa dikoreksi lewat mapping kolom sebelum disimpan.</div></div>
+              <div class="card-body">
+                <div class="row g-2 align-items-end">
+                  <div class="col-12 col-md"><label class="form-label" for="uatFile">File .xlsx (maks 20 MB)</label>
+                    <input type="file" class="form-control" id="uatFile" accept=".xlsx"></div>
+                  <div class="col-12 col-md-auto"><button class="btn btn-primary w-100" id="uatUpload" type="button"><i class="ti ti-upload me-1" aria-hidden="true"></i>Unggah &amp; pratinjau</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-12" id="uatPreview" hidden>
+            <div class="card">
+              <div class="card-header pb-2"><h5 class="card-title mb-0">Pratinjau</h5><div class="text-muted small mt-1" id="uatSummary"></div></div>
+              <div class="card-body">
+                <div class="row g-2 mb-3">
+                  <div class="col-12 col-sm-6 col-lg-4"><label class="form-label" for="uatProject">Nama project</label><input class="form-control" id="uatProject" maxlength="200" placeholder="mis. B2C PWA"></div>
+                  <div class="col-12 col-sm-6 col-lg-5"><label class="form-label" for="uatBaseUrl">URL website (opsional)</label><input class="form-control" id="uatBaseUrl" maxlength="500" placeholder="https://staging.example.com"></div>
+                  <div class="col-12 col-lg-3 d-flex align-items-end gap-2">
+                    <button class="btn btn-label-secondary flex-fill" id="uatRepreview" type="button">Terapkan mapping</button>
+                    <button class="btn btn-primary flex-fill" id="uatCommit" type="button">Simpan</button></div>
+                </div>
+                <div class="uat-sheets" id="uatSheets"></div>
+              </div>
+            </div>
+          </div>
+          <div class="col-12">
+            <div class="card">
+              <div class="card-header pb-2"><h5 class="card-title mb-0">Project tersimpan</h5></div>
+              <div class="card-body" id="uatProjects"><span class="text-muted small">Memuat…</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- ============ UJI BEBAN ============ -->
       <section id="page-run">
         <div class="row g-4">
@@ -676,5 +891,10 @@
 <script src="/static/livewatch.js?v=18"></script>
 <script src="/static/connections.js?v=18"></script>
 <script src="/static/builder.js?v=18"></script>
+<script src="/static/uat.js?v=5"></script>
+<script src="/static/uat-live.js?v=3"></script>
+<script src="/static/uat-recorder.js?v=1"></script>
+<script src="/static/uat-history.js?v=1"></script>
+<script src="/static/uat-home.js?v=1"></script>
 </body>
 </html>

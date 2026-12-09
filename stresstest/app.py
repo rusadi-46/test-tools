@@ -22,6 +22,7 @@ from .connections import Connection, StoreError, get_store, test_connection
 from .connections import public as conn_public
 from .runner import USERS_PER_PROCESS, RunBusy, RunManager, cpu_count
 from .watch import LiveWatch
+from uat.api import router as uat_router
 
 ROOT = Path(__file__).resolve().parent.parent
 SCENARIO_DIR = ROOT / "scenarios"
@@ -529,6 +530,7 @@ def test_conn(body: ConnTestIn) -> dict:
 
 
 app.include_router(api)
+app.include_router(uat_router, prefix="/api", dependencies=[Depends(require_token)])
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 

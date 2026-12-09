@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><title>Laporan UAT — {{ r.suite }}</title>
+<style>
+body{font:13px/1.5 system-ui,Segoe UI,Arial,sans-serif;color:#2f2b3d;margin:24px;max-width:1100px}
+h1{font-size:22px;margin:0 0 4px} h2{font-size:16px;margin:28px 0 8px;border-bottom:1px solid #dbdade;padding-bottom:4px}
+.muted{color:#6f6b7d}.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:12px 0}
+.box{border:1px solid #dbdade;border-radius:6px;padding:8px 10px}.box span{display:block;font-size:11px;text-transform:uppercase;color:#6f6b7d}.box b{font-size:20px}
+table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #e6e5e8;padding:5px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f6f6f7;font-size:11px;text-transform:uppercase}
+.s{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:600}
+.PASSED{background:#dff7e9;color:#1e9c55}.FAILED{background:#fce5e6;color:#c93b3c}.SKIPPED{background:#fff0e1;color:#b9690f}.CANCELLED,.PENDING{background:#ececee;color:#6f6b7d}
+.err{color:#c93b3c;overflow-wrap:anywhere}.case{margin-bottom:18px}tr{break-inside:avoid}
+img{max-width:100%;border:1px solid #dbdade;margin-top:4px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f6f6f7;padding:6px;font-size:11px}
+@page{size:A4;margin:12mm}
+@media print{body{margin:0;max-width:none;width:100%}img{max-height:230mm;width:auto}}
+</style></head><body>
+<h1>Laporan UAT — {{ r.suite }}</h1>
+<div class="muted">Project {{ r.project }} · {{ r.base_url or "(tanpa URL dasar)" }} · Execution <span class="mono">{{ r.id }}</span></div>
+<div class="muted">Mulai {{ r.started_at[:19]|replace("T", " ") }} UTC · Selesai {{ (r.finished_at or "-")[:19]|replace("T", " ") }} UTC · Durasi {{ r.summary.duration_label }} · Mode {{ "headed" if r.headed else "headless" }} · Status {{ r.status }}</div>
+<div class="grid">
+{% for label, val in [("Total", r.summary.total), ("Passed", r.summary.passed), ("Failed", r.summary.failed), ("Skipped", r.summary.skipped), ("Cancelled", r.summary.cancelled), ("Pass rate", r.summary.pass_rate_label)] %}
+<div class="box"><span>{{ label }}</span><b>{{ val }}</b></div>{% endfor %}
+</div>
+<div class="muted">Pass rate = Passed ÷ (Passed + Failed); case Skipped (belum ada aksi) dan Cancelled tidak dihitung.</div>
+
+{% if r.failed_cases %}<h2>Test case gagal</h2>
+<table><tr><th>Kode</th><th>Nama</th><th>Hasil diharapkan</th><th>Hasil aktual</th></tr>
+{% for c in r.failed_cases %}<tr><td class="mono">{{ c.code }}</td><td>{{ c.name }}</td><td>{{ c.expected or "-" }}</td><td class="err">{{ c.actual }}</td></tr>{% endfor %}</table>{% endif %}
+
+<h2>Detail test case</h2>
+{% for c in r.cases %}<div class="case">
+<div><b class="mono">{{ c.code }}</b> {{ c.name }} <span class="s {{ c.status }}">{{ c.status }}</span> <span class="muted">{{ c.duration_label }}</span></div>
+{% if c.expected %}<div class="muted">Diharapkan: {{ c.expected }}</div>{% endif %}<div>Aktual: {{ c.actual }}</div>
+<table><tr><th>#</th><th>Aksi</th><th>Target</th><th>Nilai</th><th>Status</th><th>Durasi</th><th>Pesan</th></tr>
+{% for s in c.steps %}<tr><td>{{ s.position }}</td><td>{{ s.action or s.description or "(belum ada aksi)" }}</td><td class="mono">{{ s.target }}</td><td>{{ s.value }}</td>
+<td><span class="s {{ s.status }}">{{ s.status }}</span></td><td>{{ s.duration_ms }} ms</td><td><span class="err">{{ s.error }}</span>{% if s.note %}<span class="muted">{{ s.note }}</span>{% endif %}</td></tr>
+{% for img in s.images %}<tr><td colspan="7">{% if img.data %}<img alt="{{ 'Diff visual' if img.kind == 'visual_diff' else 'Screenshot' }} step {{ s.position }}" src="data:image/png;base64,{{ img.data }}">{% else %}<span class="muted">Screenshot: {{ img.path }}</span>{% endif %}</td></tr>{% endfor %}
+{% endfor %}</table>
+{% if c.console %}<div class="muted">Error console:</div><pre>{{ c.console }}</pre>{% endif %}
+{% if c.network %}<div class="muted">Kegagalan jaringan / HTTP:</div><pre>{{ c.network }}</pre>{% endif %}
+</div>{% endfor %}
+</body></html>

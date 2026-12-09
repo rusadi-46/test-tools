@@ -23,9 +23,9 @@ function toast(msg, kind = "primary") {
 const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, "danger"); } };
 
 /* ---------- navigasi ---------- */
-const TITLES = { run: "Uji Beban", builder: "Scenario · Form", scenario: "Scenario · YAML", conns: "Koneksi DB & Redis", checks: "Cek & Query DB/Redis", history: "Riwayat", watch: "Watch Redis", guide: "Panduan" };
+const TITLES = { run: "Uji Beban", builder: "Scenario · Form", scenario: "Scenario · YAML", conns: "Koneksi DB & Redis", checks: "Cek & Query DB/Redis", history: "Riwayat", watch: "Watch Redis", guide: "Panduan", uathome: "UAT · Ringkasan", uat: "UAT · Impor Script", uatsuites: "UAT · Test Suites", uatlive: "UAT · Live Execution", uathistory: "UAT · Execution & Laporan", uatrec: "UAT · Recorder" };
 // URL per halaman agar back/refresh tetap di halaman yang sama
-const ROUTES = { run: "run", "scenario-form": "builder", "scenario-yaml": "scenario", history: "history", connections: "conns", checks: "checks", watch: "watch", guide: "guide" };
+const ROUTES = { run: "run", "scenario-form": "builder", "scenario-yaml": "scenario", history: "history", connections: "conns", checks: "checks", watch: "watch", guide: "guide", "uat-home": "uathome", uat: "uat", "uat-suites": "uatsuites", "uat-live": "uatlive", "uat-history": "uathistory", "uat-recorder": "uatrec" };
 const HASH_OF = Object.fromEntries(Object.entries(ROUTES).map(([h, p]) => [p, h]));
 const go = (page) => { location.hash = "#" + HASH_OF[page]; };
 function show(page) {
@@ -42,6 +42,12 @@ function show(page) {
   document.title = TITLES[page] + " · TestForge";
   window.liveWatchShow(page === "watch");
   if (page === "history") loadHistory();
+  if (page === "uathome") window.uatHomeLoad();
+  if (page === "uat") window.uatLoad();
+  if (page === "uatsuites") window.uatSuitesLoad();
+  window.uatLiveShow(page === "uatlive");
+  if (page === "uathistory") window.uatHistoryLoad();
+  window.uatRecShow(page === "uatrec");
   if (page === "run") refreshRunInfo();
   if (page === "builder") window.builderLoad();
   if (page === "conns" || page === "checks") window.loadConns();
@@ -67,8 +73,18 @@ $("jumpBar").addEventListener("click", (ev) => {
   scrollTo({ top, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 });
 window.addEventListener("hashchange", route);
-const toggleMenu = (on) => { $("menu").classList.toggle("show", on); $("menuBackdrop").classList.toggle("show", on); };
+const drawerMq = matchMedia("(max-width: 991.98px)");
+function toggleMenu(on) {
+  const was = $("menu").classList.contains("show");
+  $("menu").classList.toggle("show", on); $("menuBackdrop").classList.toggle("show", on);
+  $("menuToggle").setAttribute("aria-expanded", String(on));
+  document.body.classList.toggle("menu-open", on);  // kunci gulir latar saat drawer terbuka
+  if (on && !was) $("menu").querySelector(".menu-link").focus();
+  if (!on && was && drawerMq.matches) $("menuToggle").focus();
+}
 $("menuToggle").addEventListener("click", () => toggleMenu(!$("menu").classList.contains("show")));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("menu").classList.contains("show")) toggleMenu(false); });
+drawerMq.addEventListener("change", () => toggleMenu(false));
 $("menuBackdrop").addEventListener("click", () => toggleMenu(false));
 /* desktop: menu bisa diciutkan jadi ikon saja agar area hasil lebih lebar; pilihan diingat */
 function setCollapsed(on, animate = false) {
