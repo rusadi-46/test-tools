@@ -1,0 +1,6 @@
+runs/
+data/
+__pycache__/
+*.pyc
+demo/*.db
+.pytest_cache/
