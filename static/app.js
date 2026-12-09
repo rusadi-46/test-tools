@@ -60,7 +60,7 @@ function buildJump() {
   $("jumpBar").innerHTML = heads.map((h, i) => { h.id = h.id || `bsec-${i}`; return `<a href="#${HASH_OF.builder}" data-jump="${h.id}">${esc(h.textContent.replace(/\s*\(.*$/, ""))}</a>`; }).join("");
 }
 // daftar isi panduan: gulir tanpa mengubah hash
-document.querySelector(".guide-toc").addEventListener("click", (ev) => {
+document.querySelector("#page-guide").addEventListener("click", (ev) => {
   const a = ev.target.closest("[data-g]"); if (!a) return;
   ev.preventDefault();
   scrollTo({ top: $(a.dataset.g).getBoundingClientRect().top + scrollY - 90, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
