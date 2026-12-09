@@ -167,6 +167,15 @@ Semua field di atas bisa diisi lewat Form Scenario. Form membaca ulang isi edito
 - Nilai default tidak ditulis (mis. `weight: 1`, `enabled: true`, `flow: random`), dan field yang tidak berlaku untuk pilihan saat ini dibuang (mis. `items` saat `payload.mode: none`, `ratio` saat `proxy.mode` bukan `mixed`, field `shape` milik tipe lain).
 - `params` pada Query DB awal & akhir (`watch_db`) hanya ditampilkan di Form dan diubah lewat YAML.
 - Field JSON yang tidak valid di Form tidak disinkronkan; pesan errornya muncul di atas form dan YAML tetap versi terakhir yang valid.
+- Bila YAML tidak bisa dibaca (salah sintaks, atau tipe salah seperti `headers: abc`), Form tidak dibuka agar tidak menimpa YAML yang sedang diperbaiki; perbaiki dulu di tab YAML. YAML yang terbaca tetapi belum valid tetap dibuka di Form dengan peringatan.
+
+Validasi scenario (Form, tab YAML, Simpan, dan sebelum run) juga menangkap kesalahan umum saat YAML diedit tangan:
+
+- Key yang ditulis dua kali (mis. dua `host:`) ditolak dengan nomor barisnya, bukan diam-diam memakai yang terakhir. Merge key YAML (`<<: *anchor`) tetap boleh ditimpa.
+- Tanggal/waktu tanpa kutip (`booking_date: 2026-12-10`) disimpan sebagai teks, jadi tetap bisa dikirim di body JSON.
+- `.inf`/`.nan` ditolak.
+- Query `checks` tipe `db` yang bukan SELECT dan perintah Redis di luar whitelist baca ditolak saat validasi, bukan baru saat run.
+- `tests/test_scenario_robust.py` memvalidasi semua `scenarios/*.yaml`, jadi file scenario yang rusak di repo ikut tertangkap `pytest`.
 
 `expect: {mode: delta, op: "==", value: "@success:create_order"}` membandingkan selisih nilai sesudah-sebelum dengan jumlah request sukses endpoint `create_order`. Referensi lain: `@requests:<endpoint>`, `@failures:<endpoint>`, `@throttled:<endpoint>`; awali `-` (mis. `-@success:order`) untuk counter yang turun seperti sisa quota. Key/baris yang belum ada dihitung 0.
 

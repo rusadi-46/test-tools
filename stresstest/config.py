@@ -1,6 +1,7 @@
 """Skema scenario (YAML/JSON) dan validasinya."""
 from __future__ import annotations
 
+import datetime as dt
 import os
 import re
 from pathlib import Path
@@ -17,7 +18,8 @@ class ScenarioError(ValueError):
 
 
 class _Model(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    # inf/NaN dari YAML (.inf, .nan) ditolak: lolos batas ge=0 tetapi membuat jeda/timeout tak berujung
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 def expand_env(value: str) -> str:
@@ -179,6 +181,12 @@ class DbCheck(_Model):
     @model_validator(mode="after")
     def _target(self):
         _one_target(self.url, self.connection)
+        from .checks import CheckError, guard_sql  # impor lambat: checks mengimpor modul ini
+
+        try:
+            guard_sql(self.query)
+        except CheckError as exc:
+            raise ValueError(f"cek '{self.name}': {exc}") from exc
         return self
 
 
@@ -194,6 +202,12 @@ class RedisCheck(_Model):
     @model_validator(mode="after")
     def _target(self):
         _one_target(self.url, self.connection)
+        from .checks import CheckError, guard_redis
+
+        try:
+            guard_redis(self.command)
+        except CheckError as exc:
+            raise ValueError(f"cek '{self.name}': {exc}") from exc
         return self
 
 
@@ -418,9 +432,54 @@ def _format(err: ValidationError) -> str:
     return "\n".join(lines)
 
 
+class _Loader(yaml.SafeLoader):
+    pass
+
+
+def _mapping_no_duplicates(loader: _Loader, node: yaml.MappingNode, deep: bool = False) -> dict:
+    # PyYAML diam-diam memakai nilai terakhir bila key ditulis dua kali; saat scenario diedit tangan,
+    # ini menyembunyikan salah ketik (dua 'host:', dua 'payload:'). Key dari merge '<<' boleh ditimpa.
+    seen: set = set()
+    for key_node, _ in node.value:
+        if key_node.tag == "tag:yaml.org,2002:merge":
+            continue
+        key = loader.construct_object(key_node, deep=True)
+        try:
+            dup = key in seen
+        except TypeError:  # key tidak hashable; biar construct_mapping yang menolak
+            continue
+        if dup:
+            raise yaml.constructor.ConstructorError(
+                None, None, f"key '{key}' ditulis lebih dari sekali (baris {key_node.start_mark.line + 1})", key_node.start_mark)
+        seen.add(key)
+    return loader.construct_mapping(node, deep=deep)
+
+
+_Loader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _mapping_no_duplicates)
+
+
+def _plain(value: Any) -> Any:
+    """Tanggal/waktu tanpa kutip (booking_date: 2026-12-10) dibaca YAML sebagai objek date,
+    yang tidak bisa dikirim sebagai JSON; kembalikan ke teks seperti yang ditulis."""
+    if isinstance(value, dt.datetime):
+        return value.isoformat(sep=" ")
+    if isinstance(value, dt.date):
+        return value.isoformat()
+    if isinstance(value, list):
+        return [_plain(v) for v in value]
+    if isinstance(value, dict):
+        return {_plain(k): _plain(v) for k, v in value.items()}
+    return value
+
+
+def load_yaml(text: str) -> Any:
+    """yaml.safe_load + tolak key ganda + tanggal jadi teks. Dipakai validasi dan Form Scenario."""
+    return _plain(yaml.load(text, Loader=_Loader))  # _Loader turunan SafeLoader, tetap aman
+
+
 def parse_scenario(text: str) -> Scenario:
     try:
-        data = yaml.safe_load(text)
+        data = load_yaml(text)
     except yaml.YAMLError as exc:
         raise ScenarioError(f"YAML/JSON tidak valid: {exc}") from exc
     if not isinstance(data, dict):

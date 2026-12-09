@@ -156,8 +156,10 @@ def parse_raw(body: ScenarioIn) -> dict:
     """YAML/JSON -> objek mentah untuk mengisi form (tanpa validasi penuh, agar draft setengah jadi tetap terbuka)."""
     import yaml
 
+    from .config import load_yaml
+
     try:
-        data = yaml.safe_load(body.scenario)
+        data = load_yaml(body.scenario)
     except yaml.YAMLError as exc:
         raise HTTPException(400, f"YAML tidak valid: {exc}") from exc
     if not isinstance(data, dict):

@@ -99,7 +99,8 @@ REDIS_ALLOWED = {
 }
 
 
-def query_redis(url: str, command: str, field: str | None = None) -> dict:
+def guard_redis(command: str) -> list[str]:
+    """Pecah perintah dan tolak yang bukan perintah baca; dipakai saat validasi scenario dan saat dijalankan."""
     try:
         parts = shlex.split(command)
     except ValueError as exc:
@@ -108,6 +109,11 @@ def query_redis(url: str, command: str, field: str | None = None) -> dict:
         raise CheckError("command kosong")
     if parts[0].upper() not in REDIS_ALLOWED:
         raise CheckError(f"perintah {parts[0].upper()} tidak diizinkan (hanya perintah baca: {', '.join(sorted(REDIS_ALLOWED))})")
+    return parts
+
+
+def query_redis(url: str, command: str, field: str | None = None) -> dict:
+    parts = guard_redis(command)
     client = redis.Redis.from_url(url, decode_responses=True, socket_timeout=5, socket_connect_timeout=5)
     try:
         raw = _jsonable(client.execute_command(*parts))
