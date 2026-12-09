@@ -125,12 +125,18 @@ def _role_locator(page: Page, rest: str) -> Locator:
     return loc.and_(page.locator(css)) if css else loc
 
 
+_FRAME = re.compile(r"^frame\s*=\s*(.+?)\s*>>\s*(\S.*)$", re.S | re.I)
+
+
 def locate(page: Page, target: str, first: bool = True) -> Locator:
     """Target Excel -> Locator. Tanpa prefix dianggap CSS. Prefix: teks=, role=button[name=Simpan], label=,
-    placeholder=, testid=, alt=, css=, xpath=. Elemen pertama dipakai agar teks yang muncul ganda tidak menggagalkan step."""
+    placeholder=, testid=, alt=, css=, xpath=, id=, name=, class=; awalan frame=<css iframe> >> ... untuk elemen di dalam iframe. Elemen pertama dipakai agar teks yang muncul ganda tidak menggagalkan step."""
     t = target.strip()
     if not t:
         raise ActionError("target kosong")
+    fm = _FRAME.match(t)
+    if fm:  # frame=iframe#pembayaran >> role=button[name=Bayar]: cari di dalam iframe (bisa bersarang)
+        return locate(page.frame_locator(fm.group(1).strip()), fm.group(2), first)
     m = _LOC.match(t)
     if not m:
         # XPath tanpa awalan ("//button", "(//a)[2]") lazim di script Excel; CSS tidak pernah diawali "/" atau "(/"

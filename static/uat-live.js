@@ -47,7 +47,12 @@ async function uatOpenImage(src, title, { live = false } = {}) {
   if (lb.el) lbSet(blob); else lbOpen(blob, title, live);
 }
 function lbSet(blob) { if (lb.pl) return; URL.revokeObjectURL(lb.url); lb.url = URL.createObjectURL(blob); lb.el.querySelector("img").src = lb.url; lb.el.querySelector("[data-lb-tab]").href = lb.url; }
-function lbOpen(blob, title, live, player = false) {
+/* Video webm hasil rekaman case: pemutar bawaan browser di lightbox. */
+async function uatOpenVideo(src, title) {
+  const blob = await (await fetch(src)).blob();
+  lbOpen(blob, title, false, false, true);
+}
+function lbOpen(blob, title, live, player = false, video = false) {
   lb.opener = document.activeElement; lb.url = blob ? URL.createObjectURL(blob) : null; lb.live = live;
   const el = lb.el = document.createElement("div");
   el.className = "uat-lightbox"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", title || "Gambar");
@@ -55,7 +60,8 @@ function lbOpen(blob, title, live, player = false) {
     ${player ? "" : `<a class="btn btn-sm btn-dark" data-lb-tab href="${lb.url}" target="_blank" rel="noopener"><i class="ti ti-external-link me-1" aria-hidden="true"></i><span class="d-none d-sm-inline">Tab baru</span></a>`}
     <button class="btn btn-sm btn-dark" type="button" data-lb-full aria-label="Layar penuh"><i class="ti ti-maximize" aria-hidden="true"></i></button>
     <button class="btn btn-sm btn-dark" type="button" data-lb-close aria-label="Tutup"><i class="ti ti-x" aria-hidden="true"></i></button></div>
-    <div class="lb-stage"><img alt="${esc(title || "Gambar")}" ${lb.url ? `src="${lb.url}"` : ""} tabindex="0"></div>
+    <div class="lb-stage">${video ? `<video class="lb-video" src="${lb.url}" controls autoplay playsinline aria-label="${esc(title || "Video")}"></video>`
+      : `<img alt="${esc(title || "Gambar")}" ${lb.url ? `src="${lb.url}"` : ""} tabindex="0">`}</div>
     ${player ? `<div class="lb-player"><div class="lb-cap" aria-live="polite"></div><div class="lb-ctl">
       <button class="btn btn-sm btn-dark" type="button" data-lb-prev aria-label="Step sebelumnya"><i class="ti ti-player-skip-back" aria-hidden="true"></i></button>
       <button class="btn btn-sm btn-dark" type="button" data-lb-play aria-label="Putar"><i class="ti ti-player-play" aria-hidden="true"></i></button>
@@ -143,7 +149,7 @@ window.uatRun = guard(async (caseIds, suiteId) => {
   if (caseIds && !caseIds.length) throw new Error("tidak ada test case untuk dijalankan");
   const url = us.projects.find((p) => p.id === us.suite?.project_id)?.base_url || "(tanpa URL dasar)";
   if (!caseIds && !confirm(`Jalankan semua ${us.suite.cases.length} test case di browser?\n\nProject: ${us.suite.project}\nURL diuji: ${url}`)) return;
-  const body = { suite_id: sid, case_ids: caseIds, headed: $("uatHeaded").checked, screenshots: $("uatShotMode").value, step_frames: $("uatFrames").checked };
+  const body = { suite_id: sid, case_ids: caseIds, headed: $("uatHeaded").checked, screenshots: $("uatShotMode").value, step_frames: $("uatFrames").checked, video: $("uatVideo").checked };
   const r = await uatFetch("/executions", { method: "POST", json: body });
   lvAttach(r.execution_id);  // halaman Live langsung memantau run baru, bukan execution lama yang masih terpasang
   location.hash = "#uat-live";

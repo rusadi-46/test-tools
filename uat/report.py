@@ -43,9 +43,12 @@ def build(execution_id: str) -> dict | None:
         return None
     shots: dict[str, list[dict]] = {}  # screenshot biasa + visual_actual/visual_diff
     logs: dict[str, dict[str, str]] = {}
+    videos: dict[str, str] = {}  # case_id -> path video webm
     frames: dict[str, dict] = {}  # frame per step untuk pemutar alur; bukan lampiran laporan
     for e in d["evidence"]:
-        if e["kind"] == "frame":
+        if e["kind"] == "video":
+            videos[e["case_id"]] = e["path"]
+        elif e["kind"] == "frame":
             url, _, title = e["note"].partition("\t")
             frames[e["step_id"]] = {"path": e["path"], "url": url, "title": title}
         elif e["kind"] in ("screenshot", "visual_actual", "visual_diff"):
@@ -53,6 +56,7 @@ def build(execution_id: str) -> dict | None:
         else:
             logs.setdefault(e["case_id"], {})[e["kind"]] = e["note"]
     for c in d["results"]:
+        c["video"] = videos.get(c["case_id"])
         c["actual"] = _actual(c)
         c["duration_label"] = _label(c["duration_ms"])
         c["console"], c["network"] = logs.get(c["case_id"], {}).get("console", ""), logs.get(c["case_id"], {}).get("network", "")

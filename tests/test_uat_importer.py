@@ -74,6 +74,35 @@ def test_mapping_override_for_custom_headers(tmp_path):
     assert r.kind == "structured" and r.cases[0].steps[0].value == "https://x.test"
 
 
+def test_repeated_header_row_is_not_imported_as_case(tmp_path):
+    """Judul kolom yang diulang di tengah sheet (per grup) bukan test case."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Manual"
+    head = ["No", "Features", "Description & Scenario", "Expected Result"]
+    ws.append(head)
+    ws.append([1, "Login", "Buka halaman login", "Form tampil"])
+    ws.append(head)
+    ws.append([2, "Logout", "Klik keluar", "Kembali ke beranda"])
+    p = tmp_path / "m.xlsx"
+    wb.save(p)
+    r = parse_workbook(p)[0]
+    assert [c.code for c in r.cases] == ["MANUAL-1", "MANUAL-2"]
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Auto"
+    h2 = ["UAT ID", "Nama", "Aksi", "Target", "Nilai"]
+    ws.append(h2)
+    ws.append(["T1", "Satu", "buka", "", "/"])
+    ws.append(h2)
+    ws.append(["T2", "Dua", "buka", "", "/x"])
+    p2 = tmp_path / "s.xlsx"
+    wb.save(p2)
+    r2 = parse_workbook(p2)[0]
+    assert [c.code for c in r2.cases] == ["T1", "T2"] and not any(i.level == "error" for i in r2.issues)
+
+
 def test_rejects_non_xlsx(tmp_path):
     p = tmp_path / "x.xlsx"
     p.write_text("bukan zip")

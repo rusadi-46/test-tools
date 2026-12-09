@@ -39,6 +39,7 @@ class RunConfig:
     viewport: tuple[int, int] = (1366, 768)
     baseline_dir: Path | None = None  # diisi run_suite: storage/baselines/<project_id>
     live_preview: Path | None = None  # jika diisi, screenshot JPEG terbaru ditulis ke sini setelah tiap step
+    video: bool = False  # rekam video webm per case (videos/); baru utuh setelah case selesai, jadi bukan untuk live
     step_frames: bool = True  # simpan frame JPEG kecil tiap step (frames/) agar alur bisa diputar ulang seperti video
 
     def __post_init__(self):
@@ -112,7 +113,12 @@ def run_case(browser, case: dict, cfg: RunConfig, base_url: str, evidence_dir: P
              on_event: Callable[[dict], None] = lambda e: None,
              control: Control | None = None) -> tuple[dict, list[dict]]:
     """Return (hasil case, daftar evidence). Hasil: {status, duration_ms, steps:[...]} sesuai kolom tabel."""
-    ctx = browser.new_context(viewport={"width": cfg.viewport[0], "height": cfg.viewport[1]})
+    vid_opts = {}
+    if cfg.video:
+        (evidence_dir / "videos").mkdir(parents=True, exist_ok=True)
+        vid_opts = {"record_video_dir": str(evidence_dir / "videos" / "_tmp"),
+                    "record_video_size": {"width": 1024, "height": round(1024 * cfg.viewport[1] / cfg.viewport[0])}}
+    ctx = browser.new_context(viewport={"width": cfg.viewport[0], "height": cfg.viewport[1]}, **vid_opts)
     page = ctx.new_page()
     page.set_default_timeout(cfg.step_timeout_ms)
     sess = Session(page=page, base_url=base_url, timeout_ms=cfg.step_timeout_ms,
@@ -210,7 +216,16 @@ def run_case(browser, case: dict, cfg: RunConfig, base_url: str, evidence_dir: P
         evidence.append({"step_id": last_step, "kind": "console", "path": "", "note": "\n".join(sess.console_errors)[:20000]})
     if sess.network_failures:
         evidence.append({"step_id": last_step, "kind": "network", "path": "", "note": "\n".join(sess.network_failures)[:20000]})
-    ctx.close()
+    video_path = page.video.path() if cfg.video and page.video else None
+    ctx.close()  # video baru ditulis lengkap saat context ditutup
+    if video_path:
+        try:
+            rel = f"videos/{_slug(case['code'])}.webm"
+            shutil.move(video_path, evidence_dir / rel)
+            evidence.append({"step_id": last_step, "kind": "video", "path": rel, "note": ""})
+            shutil.rmtree(evidence_dir / "videos" / "_tmp", ignore_errors=True)
+        except (OSError, PlaywrightError) as exc:
+            log.warning("video gagal disimpan: %s", _first_line(exc))
     if failed:
         status = FAILED
     elif cancelled:

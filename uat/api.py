@@ -311,6 +311,7 @@ class StartIn(BaseModel):
     screenshots: Literal["failure", "every_step", "none"] = "failure"
     timeout_ms: int = Field(10_000, ge=500, le=120_000)
     step_frames: bool = True
+    video: bool = False
 
 
 @router.post("/executions")
@@ -321,7 +322,7 @@ def start_execution(body: StartIn) -> dict:
         if not case_ids:
             raise HTTPException(400, "execution tersebut tidak punya test case FAILED")
     cfg = runner.RunConfig(headed=body.headed, screenshots=body.screenshots, step_timeout_ms=body.timeout_ms,
-                           step_frames=body.step_frames)
+                           step_frames=body.step_frames, video=body.video)
     try:
         return {"execution_id": manager.start(body.suite_id, cfg, case_ids)}
     except Busy as exc:
