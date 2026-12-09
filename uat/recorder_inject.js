@@ -80,8 +80,45 @@
   const CLICKABLE = "a,button,input,select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=switch],[onclick],h1,h2,h3,h4,h5,h6,li,img";
   const pick = (t) => (t instanceof Element ? t.closest(CLICKABLE) || t : null);
 
+  // Dropdown "pemanis" <select> (Select2, Chosen, bootstrap-select): <select> aslinya disembunyikan dan diubah lewat event jQuery
+  // yang tidak trusted, jadi pilihan pengguna ditangkap dari klik pada opsi di dropdown lalu dicatat sebagai step select
+  // pada <select> aslinya dengan teks opsi sebagai value.
+  const WIDGET = ".select2-container, .select2-drop, .select2-dropdown, .chosen-container, .bootstrap-select";
+  const IN_SELECT2 = WIDGET + ", .select2-results";
+  const OPTION = ".select2-results__option, .select2-result-label, .chosen-results li, .bootstrap-select .dropdown-menu li a, .bootstrap-select [role=option]";
+  const selectOf = (w) => {
+    if (!w) return null;
+    if (w.id && w.id.endsWith("_chosen")) return document.getElementById(w.id.slice(0, -7));  // Chosen: #<id select>_chosen
+    for (const n of [w.previousElementSibling, w.nextElementSibling]) if (n && n.tagName === "SELECT") return n;
+    return w.querySelector("select");  // bootstrap-select membungkus <select> di dalam wadahnya
+  };
+  const select2Source = () => {  // Select2 4: dropdown dipasang di <body>; wadah utama yang terbuka bersaudara dengan <select>
+    for (const c of document.querySelectorAll(".select2-container--open, .select2-dropdown-open")) { const sel = selectOf(c); if (sel) return sel; }
+    const ul = document.querySelector(".select2-results__options[id^='select2-']");
+    const m = ul && /^select2-(.+)-results$/.exec(ul.id); return m ? document.getElementById(m[1]) : null;
+  };
+  let lastPick = "";
+  const onWidgetPick = (ev) => {
+    if (!ev.isTrusted || ev.button !== 0 || !(ev.target instanceof Element)) return;
+    const opt = ev.target.closest(OPTION); if (!opt) return;
+    if (opt.closest(".select2-results__option--disabled, .select2-disabled, .select2-results__option--group, .disabled, .group-result, .no-results")
+        || opt.getAttribute("aria-disabled") === "true") return;
+    const sel = select2Source() || selectOf(opt.closest(".chosen-container, .bootstrap-select")); if (!sel) return;
+    const text = norm(opt.innerText || opt.textContent); if (!text) return;
+    const key = (sel.id || sel.name) + "|" + text, now = Date.now();
+    if (key === lastPick && now - lastPick_t < 500) return;  // mouseup + click untuk satu pilihan
+    lastPick = key; lastPick_t = now;
+    // role=combobox tidak dipakai: namanya mengikuti pilihan saat ini, dan Select2 memberi aria-hidden pada <select>
+    const cands = candidates(sel).filter((c) => !c.t.startsWith("role="));
+    send({ type: "select", value: text, widget: true, cands, label: (labelOf(sel) || sel.name || sel.id || "").slice(0, 60) });
+  };
+  let lastPick_t = 0;
+  document.addEventListener("mouseup", onWidgetPick, true);  // Select2 dan Chosen memilih saat mouseup
+  document.addEventListener("click", onWidgetPick, true);    // bootstrap-select memilih saat click
+
   document.addEventListener("click", (ev) => {
     if (!ev.isTrusted) return;
+    if (ev.target instanceof Element && ev.target.closest(IN_SELECT2)) return;  // membuka/menutup dropdown Select2 bukan step sendiri
     const el = pick(ev.target); if (!el) return;
     const t = el.tagName;
     // field isian dan label dicatat lewat event change; di sini hanya elemen yang diklik "murni"
@@ -102,7 +139,7 @@
   document.addEventListener("input", (ev) => {
     if (!ev.isTrusted) return;
     const el = ev.target;
-    if (!(el instanceof Element) || !["INPUT", "TEXTAREA"].includes(el.tagName) || ["checkbox", "radio", "button", "submit", "reset", "file"].includes(el.type)) return;
+    if (!(el instanceof Element) || el.closest(IN_SELECT2) || !["INPUT", "TEXTAREA"].includes(el.tagName) || ["checkbox", "radio", "button", "submit", "reset", "file"].includes(el.type)) return;
     clearTimeout(typing);
     typing = setTimeout(() => send({ type: "fill", value: isSensitive(el) ? "" : el.value, sensitive: isSensitive(el), password: el.type === "password",
       cands: candidates(el), label: (labelOf(el) || el.getAttribute("placeholder") || el.name || "").slice(0, 60) }), 400);

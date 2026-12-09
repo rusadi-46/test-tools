@@ -21,6 +21,20 @@ PAGES = {
                '<iframe name="b2" srcdoc="<button>Kembar</button>"></iframe>',
     "/inner": '<title>Dalam</title><label>Kartu <input name="kartu"></label><button>Bayar</button>'
               '<iframe title="dalam" srcdoc="<button>Terdalam</button>"></iframe>',
+    # Tiruan kerangka DOM pustaka dropdown (tanpa unduh pustaka): <select> asli disembunyikan, pilihan lewat daftar buatan
+    "/dd": '<title>DD</title><div id="out"></div>'
+           '<label for="s2">Kota</label><select id="s2" style="position:absolute;clip:rect(0 0 0 0);width:1px;height:1px" class="select2-hidden-accessible" aria-hidden="true">'
+           '<option></option><option>Jakarta</option><option>Bandung</option><option>Bandung Barat</option></select>'
+           '<span class="select2 select2-container"><span class="select2-selection" role="combobox" onclick="var r=document.getElementById(\'r\');r.hidden=false;r.classList.add(\'select2-container--open\');this.parentNode.classList.add(\'select2-container--open\')">Pilih</span></span>'
+           '<span class="select2-container select2-dropdown" id="r" hidden><span class="select2-results"><ul class="select2-results__options">'
+           '<li class="select2-results__option" role="option" onmouseup="pick(\'s2\',this)">Jakarta</li>'
+           '<li class="select2-results__option" role="option" onmouseup="pick(\'s2\',this)">Bandung</li>'
+           '<li class="select2-results__option" role="option" onmouseup="pick(\'s2\',this)">Bandung Barat</li></ul></span></span>'
+           '<label for="ch">Jenis</label><select id="ch" style="display:none"><option value="a">Alfa</option><option value="b">Beta</option></select>'
+           '<div id="ch_chosen" class="chosen-container"><a class="chosen-single">Alfa</a><ul class="chosen-results"><li class="active-result" onmouseup="pick(\'ch\',this)">Alfa</li>'
+           '<li class="active-result" onmouseup="pick(\'ch\',this)">Beta</li></ul></div>'
+           '<script>["s2","ch"].forEach(id=>document.getElementById(id).addEventListener("change",e=>{document.getElementById("out").textContent+=id+"="+e.target.value+";"}));function pick(id,li){const s=document.getElementById(id);const o=[...s.options].find(x=>x.text===li.textContent);s.value=o.value;s.dispatchEvent(new Event("change"));'
+           'document.getElementById("r").hidden=true;document.querySelectorAll(".select2-container--open").forEach(e=>e.classList.remove("select2-container--open"));}</script>',
     "/done": "<title>Selesai</title><h1>Terima kasih</h1>",
 }
 
@@ -146,6 +160,31 @@ def test_interactions_inside_iframes_are_recorded_and_replay(browser, site):  # 
     case = {"id": "c", "code": "IF", "name": "iframe", "steps": [
         {"id": f"s{i}", "order": i, "action": a_, "target": t, "value": v, "description": ""}
         for i, (a_, t, v) in enumerate([x for x in got if x[0] != "cek_url"], 1)]}
+    res, _ = runner.run_case(browser, case, runner.RunConfig(step_timeout_ms=4000), site, pathlib.Path(tempfile.mkdtemp()))
+    assert res["status"] == runner.PASSED, [s for s in res["steps"] if s["status"] != "PASSED"]
+
+
+def test_enhanced_dropdowns_recorded_as_select_with_value_and_replay(browser, site):  # noqa: F811
+    """Select2/Chosen: <select> asli tersembunyi dan diubah tanpa event trusted; pilihan harus tetap jadi step select + value."""
+    rec = Recorder(base_url=site)
+    ctx = browser.new_context()
+    page = ctx.new_page()
+    rec.attach(ctx, page)
+    page.goto(site + "/dd")
+    page.locator(".select2-selection").click()
+    page.get_by_role("option", name="Bandung", exact=True).click()
+    page.locator(".chosen-results li", has_text="Beta").click()
+    deadline = time.time() + 5
+    while time.time() < deadline and len(rec.snapshot()["steps"]) < 3:
+        time.sleep(0.1)
+    ctx.close()
+    got = [(s["action"], s["target"], s["value"]) for s in rec.snapshot()["steps"]]
+    assert got[1:] == [("select", "label=Kota", "Bandung"), ("select", "label=Jenis", "Beta")], got  # tanpa klik pembuka/opsi mentah
+
+    import pathlib, tempfile
+    case = {"id": "c", "code": "DD", "name": "dd", "steps": [
+        {"id": f"s{i}", "order": i, "action": a_, "target": t, "value": v, "description": ""}
+        for i, (a_, t, v) in enumerate(got + [("cek_teks", "", "ch=b;")], 1)]}
     res, _ = runner.run_case(browser, case, runner.RunConfig(step_timeout_ms=4000), site, pathlib.Path(tempfile.mkdtemp()))
     assert res["status"] == runner.PASSED, [s for s in res["steps"] if s["status"] != "PASSED"]
 
