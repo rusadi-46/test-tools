@@ -37,6 +37,7 @@ Fitur terpisah dari uji beban, ada di package `uat/` dan menu **UAT Otomasi**. M
 | Recorder | Chrome (headed, di komputer server) terbuka, interaksi direkam jadi step: klik, isian, pilihan, centang, Enter, navigasi (+ `cek_url` otomatis). Locator accessible didahulukan (`testid` > `role` > `label` > `placeholder` > `teks` > CSS > XPath); yang tidak unik ditandai dan alternatifnya bisa dipilih. Setelah berhenti: edit, urutkan, hapus, simpan sebagai test case, atau **Simpan & replay** |
 | Flow Builder | Di editor step (Test Suites dan Recorder): simpan urutan step sebagai **flow** bernama (mis. Login), lalu sisipkan ke case lain. Flow disalin ke case (bukan referensi) |
 | Live Execution | Status realtime (polling 1 dtk, tanpa WebSocket), daftar case, preview screenshot terakhir, timeline step, log/console/network; Pause, Resume, Stop, Ulangi yang gagal |
+| Baseline Visual | Daftar gambar acuan `cek_screenshot` (thumbnail, hapus). Di detail execution, **Bandingkan visual** menampilkan baseline / actual / selisih dan tombol **Jadikan baseline baru** |
 | Execution & Laporan | Riwayat, detail per case/step, perbandingan dua execution, ekspor HTML / PDF / Excel / JSON |
 
 Target step: `teks=…`, `role=button[name=…]`, `label=`, `placeholder=`, `testid=`, `alt=`, `css=`, `xpath=` (tanpa prefix = CSS). Nilai khusus: `isi_form` berupa JSON `{"label=Nama": "Budi"}`; `cek_responsive` berupa `375x800,1024x768`; `wait` berupa milidetik atau `networkidle`. Daftar aksi lengkap: `GET /api/uat/actions`.

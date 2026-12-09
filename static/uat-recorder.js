@@ -50,6 +50,13 @@ $("recStart").addEventListener("click", guard(async () => {
   Object.assign(rec, { id: r.recording_id, status: "starting", steps: [], editable: false });
   recRender(); clearTimeout(rec.timer); recPoll();
 }));
+$("recManual").addEventListener("click", () => {
+  if (["starting", "recording"].includes(rec.status)) { toast("Hentikan rekaman dulu", "warning"); return; }
+  if (rec.steps.length && !confirm("Step yang ada akan diganti dengan daftar kosong. Lanjutkan?")) return;
+  clearTimeout(rec.timer);
+  Object.assign(rec, { id: null, status: "idle", editable: true, steps: [{ action: "buka", target: "", value: "/", description: "" }] });
+  $("recError").textContent = ""; recRender();
+});
 $("recStop").addEventListener("click", guard(async () => { await uatFetch(`/recordings/${rec.id}/stop`, { method: "POST" }); }));
 $("recSuite").addEventListener("change", recDest);
 $("recAdd").addEventListener("click", () => { rec.steps.push({ action: "", target: "", value: "", description: "" }); recRender(); });
@@ -76,7 +83,9 @@ const recSave = async (thenRun) => {
   if (suiteId) body.suite_id = suiteId;
   else {
     body.project_name = $("recProject").value.trim(); body.suite_name = $("recSuiteName").value.trim();
-    body.base_url = new URL($("recUrl").value.trim()).origin;  // URL dasar = origin halaman awal, agar step memakai path relatif
+    let origin;
+    try { origin = new URL($("recUrl").value.trim()).origin; } catch { throw new Error("isi URL awal (dipakai sebagai URL dasar suite baru), mis. https://www.transentertainment.com"); }
+    body.base_url = origin;  // URL dasar = origin halaman awal, agar step memakai path relatif
   }
   const r = await uatFetch("/cases", { method: "POST", json: body });
   toast("Test case tersimpan", "success");

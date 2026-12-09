@@ -45,11 +45,41 @@ function uhRenderCases() {
     <div class="uh-body">${c.expected ? `<div><b>Diharapkan:</b> ${esc(c.expected)}</div>` : ""}<div class="${c.status === "FAILED" ? "text-danger" : ""}"><b>Aktual:</b> ${esc(c.actual)}</div>
       <div class="table-responsive mt-2"><table class="table table-sm mb-0"><thead><tr><th>#</th><th>Aksi</th><th>Status</th><th>Durasi</th><th>Pesan</th></tr></thead><tbody>
       ${c.steps.map((s) => `<tr><td>${s.position}</td><td>${esc(s.action || s.description || "(belum ada aksi)")}${s.target ? ` <span class="mono">${esc(s.target)}</span>` : ""}${s.value ? ` = ${esc(s.value)}` : ""}</td>
-        <td>${uhBadge(s.status)}</td><td>${s.duration_ms} ms</td><td class="text-danger">${esc(s.error)}${s.images.map((i) => ` <button type="button" class="btn btn-link btn-sm p-0" data-uh-shot="${esc(i.path)}">screenshot</button>`).join("")}</td></tr>`).join("")}
+        <td>${uhBadge(s.status)}</td><td>${s.duration_ms} ms</td><td><span class="text-danger">${esc(s.error)}</span>${s.note ? `<span class="text-muted small">${esc(s.note)}</span>` : ""}
+          ${s.images.filter((i) => i.kind === "screenshot").map((i) => ` <button type="button" class="btn btn-link btn-sm p-0" data-uh-shot="${esc(i.path)}">screenshot</button>`).join("")}
+          ${s.images.some((i) => i.kind === "visual_actual") ? ` <button type="button" class="btn btn-label-warning btn-sm py-0" data-uh-vis="${esc(s.step_id)}"><i class="ti ti-photo-compare me-1" aria-hidden="true"></i>Bandingkan visual</button>` : ""}</td></tr>
+        <tr class="uh-vis-row" data-vis-for="${esc(s.step_id)}" hidden><td colspan="5"></td></tr>`).join("")}
       </tbody></table></div>
       ${c.console ? `<div class="small text-muted mt-2">Error console</div><pre class="result">${esc(c.console)}</pre>` : ""}${c.network ? `<div class="small text-muted mt-2">Jaringan / HTTP</div><pre class="result">${esc(c.network)}</pre>` : ""}
     </div></details>`).join("") || '<span class="text-muted small">Tidak ada test case untuk filter ini.</span>';
 }
+
+/* Panel visual regression: baseline | actual | diff, dengan tombol menyetujui actual sebagai baseline baru. */
+const uhVisual = guard(async (stepId) => {
+  const row = document.querySelector(`[data-vis-for="${CSS.escape(stepId)}"]`), cell = row.firstElementChild;
+  if (!row.hidden) { row.hidden = true; return; }
+  const step = uh.detail.cases.flatMap((c) => c.steps).find((x) => x.step_id === stepId);
+  const actual = step.images.find((i) => i.kind === "visual_actual"), diff = step.images.find((i) => i.kind === "visual_diff"), name = actual.note;
+  row.hidden = false; cell.innerHTML = '<span class="text-muted small">Memuat gambar…</span>';
+  const load = async (path) => { try { return await uatBlob(path); } catch { return null; } };
+  const [base, act, dif] = await Promise.all([load(`/baselines/${uh.detail.project_id}/${encodeURIComponent(name)}/image`),
+    load(`/executions/${uh.detail.id}/files/${actual.path}`), diff ? load(`/executions/${uh.detail.id}/files/${diff.path}`) : null]);
+  const fig = (label, url, empty) => `<figure class="uh-fig"><figcaption>${label}</figcaption>${url ? `<a href="${url}" target="_blank" rel="noopener"><img alt="${label}: ${esc(name)}" src="${url}"></a>` : `<div class="uh-fig-empty">${empty}</div>`}</figure>`;
+  cell.innerHTML = `<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><b>Baseline “${esc(name)}”</b>
+      <button type="button" class="btn btn-primary btn-sm ms-auto" data-uh-approve="${esc(stepId)}"><i class="ti ti-check me-1" aria-hidden="true"></i>Jadikan baseline baru</button></div>
+    <div class="uh-figs">${fig("Baseline", base, "Baseline tidak ada")}${fig("Actual", act, "Gambar tidak ditemukan")}${fig("Selisih", dif, "Tidak ada diff (ukuran berbeda)")}</div>
+    <div class="form-text">Setujui hanya jika perubahan tampilan memang disengaja. Run berikutnya akan dibandingkan dengan gambar “Actual”.</div>`;
+});
+const uhApprove = guard(async (stepId, btn) => {
+  const step = uh.detail.cases.flatMap((c) => c.steps).find((x) => x.step_id === stepId), name = step.images.find((i) => i.kind === "visual_actual").note;
+  if (!confirm(`Ganti baseline “${name}” dengan gambar Actual dari execution ini? Baseline lama tidak bisa dikembalikan.`)) return;
+  btn.disabled = true;
+  try {
+    await uatFetch(`/executions/${uh.detail.id}/steps/${stepId}/approve-baseline`, { method: "POST" });
+    toast(`Baseline “${name}” diperbarui`, "success");
+    btn.innerHTML = '<i class="ti ti-circle-check me-1" aria-hidden="true"></i>Disetujui';
+  } catch (e) { btn.disabled = false; throw e; }
+});
 
 const uhCompare = guard(async () => {
   const [a, b] = uh.picked.map((id) => uh.list.find((e) => e.id === id)).sort((x, y) => x.started_at.localeCompare(y.started_at));
@@ -81,6 +111,10 @@ $("uhExports").addEventListener("click", guard(async (ev) => {
   try { await uhDownload(`/executions/${uh.detail.id}/report?format=${b.dataset.uhExport}`, `uat-${uh.detail.id.slice(0, 8)}.${b.dataset.uhExport}`); }
   finally { b.disabled = false; }
 }));
+$("uhCases").addEventListener("click", (ev) => {
+  const v = ev.target.closest("[data-uh-vis]"); if (v) uhVisual(v.dataset.uhVis);
+  const a = ev.target.closest("[data-uh-approve]"); if (a) uhApprove(a.dataset.uhApprove, a);
+});
 $("uhCases").addEventListener("click", guard(async (ev) => {
   const b = ev.target.closest("[data-uh-shot]"); if (!b) return;
   window.open(await uatBlob(`/executions/${uh.detail.id}/files/${b.dataset.uhShot}`), "_blank", "noopener");
