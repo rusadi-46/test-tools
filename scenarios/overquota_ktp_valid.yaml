@@ -1,0 +1,94 @@
+# Dikonversi dari locustfiles/overquota_order.py, tag promo_ktp_valid (L-11), channel pwa.
+# NIK sesuai regional (product_regional) harus lolos sampai quota habis; quota tidak boleh oversell.
+# Versi locustfile (RINGKASAN, cek limit per NIK L-17): halaman Uji Beban -> Locustfile ->
+# overquota_order.py, tag promo_ktp_valid, env TICKET_ID dan NIK_PREFIX_VALID.
+#
+# SEBELUM RUN (staging/development saja):
+#   1. GANTI ticket_id 1612 di body dan di watch.pattern dengan tiket promo KTP
+#      (product.promo_ktp=true, product.limit terisi; validasi NIK ada di dalam blok limit).
+#   2. Set env sebelum menjalankan server console, contoh:
+#        export NIK_PREFIX_VALID=3275     # awalan 4 digit (kota) yang terdaftar di product_regional
+#        export QUOTA_KEY={prefix}_product_quota_20261208_<ticket_ktp>_pwa
+#      NIK = awalan 4 digit + 12 digit acak = 16 digit. Untuk awalan 2 digit (provinsi), ganti
+#      rand_int di bawah menjadi {{rand_int:10000000000000:99999999999999}} (14 digit).
+#   3. Profil koneksi Redis bernama "redis_ticket" di menu Koneksi DB & Redis.
+#   Locustfile asli: 50 user, spawn 10/dtk, 2 menit. Maksimal 50 user.
+name: overquota_ktp_valid
+host: https://api-tebekasi.detik.com
+wait_min: 0.1
+wait_max: 0.5
+headers:
+  Accept: application/json
+proxy:
+  mode: proxy                  # ganti "none" (atau pilih di halaman Uji Beban) untuk tanpa proxy
+  urls:
+    - http://203.190.243.181:3128
+
+endpoints:
+  - name: promo_ktp_valid
+    method: POST
+    path: /order/stresstest
+    payload:
+      body:
+        site: bekasi
+        date: "{{today}}"
+        name: "Load Test {{rand_str:5}}"
+        email: "loadtest.{{rand_str:10}}@example.com"
+        country_code: ID
+        country_name: Indonesia
+        dial_code: "+62"
+        phone: "8{{rand_int:1000000000:9999999999}}"   # no HP acak per request: limit per user tidak ikut menolak
+        nationality: local
+        transaction_type: redis      # tanpa ini API tidak memotong quota
+        dc_id: "7006916"
+        detikpayment: "true"
+        expired_minutes: 1
+        nik: "${NIK_PREFIX_VALID}{{rand_int:100000000000:999999999999}}"
+        tickets:
+          - {ticket_id: 1612, qty: 1}
+    # API selalu HTTP 200; hasil bisnis ada di field "status" body.
+    # Ditolak invalid_nik (status 401) = NIK valid ditolak = GAGAL, sama seperti locustfile.
+    expect_status: [200]
+    expect_json: {status: 200}
+    # ditolak karena quota habis = wajar, dicatat di "Deteksi Kuota", bukan error
+    throttle_json:
+      status: [401]
+      message_key: [error_limit_quota, error_limit_quota_reduce]
+    slo: {max_fail_pct: 0}
+
+checks:
+  - type: redis
+    name: sisa_quota_tidak_minus
+    connection: redis_ticket
+    command: GET ${QUOTA_KEY}
+    expect: {mode: value, op: ">=", value: 0}    # oversell bila sisa quota jadi negatif
+  - type: redis
+    name: quota_turun_sesuai_order
+    connection: redis_ticket
+    command: GET ${QUOTA_KEY}
+    expect: {mode: delta, op: "==", value: "-@success:promo_ktp_valid"}   # tiap order sukses memotong 1
+
+watch:
+  connection: redis_ticket
+  pattern: "*_product_quota_{{today_compact}}_1612_*"     # GANTI 1612 dengan tiket promo KTP
+  interval: 1
+  rescan_seconds: 0
+  alert_below: 0
+
+# Query DB di awal dan di akhir run saja (tab "Query DB"): selisihnya dibandingkan dengan order sukses
+# dan penurunan quota di Watch Redis. Read-only (SELECT di transaksi read-only), tanpa polling berkala.
+# GANTI: nama tabel/kolom order sesuai skema DB tiket, ticket_id di params, dan profil koneksi
+# "db_ticket" (menu Koneksi DB & Redis). Query yang salah tidak menghentikan run; error-nya tampil di tab.
+watch_db:
+  connection: db_ticket
+  queries:
+    - name: order_tercatat_hari_ini
+      query: >-
+        SELECT COUNT(*) AS jumlah_order, COALESCE(SUM(qty), 0) AS total_qty
+        FROM order_ticket WHERE ticket_id = :ticket_id AND created_at >= CURRENT_DATE
+      params: {ticket_id: 1612}
+    - name: order_per_status
+      query: >-
+        SELECT status, COUNT(*) AS jumlah FROM order_ticket
+        WHERE ticket_id = :ticket_id AND created_at >= CURRENT_DATE GROUP BY status
+      params: {ticket_id: 1612}

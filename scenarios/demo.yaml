@@ -1,0 +1,132 @@
+# Contoh scenario. Jalankan demo lokal dulu (lihat README), lalu ganti host/endpoint sesuai target Anda.
+name: demo
+host: http://127.0.0.1:9000
+wait_min: 0.1
+wait_max: 0.5
+headers:
+  Accept: application/json
+
+# none  = semua user langsung (tanpa proxy)
+# proxy = semua user lewat proxy
+# mixed = sebagian user lewat proxy (ratio), hasil dipisah per rute: "nama [direct]" vs "nama [proxy]"
+proxy:
+  mode: none
+  ratio: 0.5
+  urls:
+    - http://127.0.0.1:8888      # bisa pakai ${PROXY_URL} agar kredensial tidak tersimpan di file
+
+# Batas SLO yang dicek di akhir run (hapus baris yang tidak perlu). CLI `run` exit 1 bila ada yang gagal.
+thresholds:
+  max_fail_pct: 2
+  max_p95_ms: 1500
+
+# Pola beban (opsional). Jika diaktifkan, users/durasi dari halaman Uji Beban diabaikan.
+#   step : naik step_users tiap step_seconds sebanyak steps tahap -> cari titik patah
+#   ramp : naik/turun linear dari from_users ke to_users selama seconds
+#   spike: base_users -> spike_users -> kembali ke base_users
+#   custom: daftar stages [{duration, users}]
+# shape: {type: step, step_users: 10, step_seconds: 30, steps: 5, spawn_rate: 10}
+
+# Login sekali per user, token dipakai ulang di semua request, login ulang otomatis saat 401.
+# Password boleh ${ENV_VAR}; akun dipakai bergiliran oleh user.
+auth:
+  type: login
+  login:
+    path: /login
+    body: {username: "{{username}}", password: "{{password}}"}
+    token_path: token
+    credentials:
+      - {username: alice, password: secret123}
+      - {username: bob, password: secret123}
+  refresh_on_status: [401]
+  # refresh_every_seconds: 600     # login ulang proaktif
+
+# Cookie untuk semua request (nilai boleh ${ENV}); Set-Cookie dari server tersimpan otomatis per user.
+# cookies: {consent: "1"}
+# Alur berurutan: tiap user menjalankan endpoint sesuai urutan daftar (bobot diabaikan).
+# flow: sequence
+# Login berbasis cookie sesi (tanpa token): ganti auth.login menjadi
+#   path: /session-login, expect_cookie: [sid]   (token_path dikosongkan)
+# lalu endpoint yang butuh cookie:  {name: profile, path: /profile, cookies: {region: id}}
+
+endpoints:
+  - name: health
+    method: GET
+    path: /health
+    auth: false                  # endpoint publik: jangan kirim token
+    weight: 1
+    expect_json: {status: ok}
+
+  - name: me
+    method: GET
+    path: /me                    # endpoint terlindungi: butuh token dari login
+    weight: 2
+
+  - name: login
+    method: POST
+    path: /login
+    auth: false
+    weight: 2
+    payload:
+      mode: items                # pakai daftar data satu per satu
+      order: sequential          # atau random
+      items:
+        - {user: alice, pass: secret123}
+        - {user: bob, pass: secret123}
+        - {user: mallory, pass: salah}
+      body: {username: "{{user}}", password: "{{pass}}"}
+    expect_status: [200, 401]    # 401 dianggap wajar untuk data salah
+
+  - name: list_items
+    method: GET
+    path: /items
+    weight: 5
+    query: {category: "{{category}}", page: "{{page}}"}
+    payload:
+      mode: combine              # semua kombinasi category x page (3 x 3 = 9)
+      order: random
+      variables:
+        category: [books, games, music]
+        page: [1, 2, 3]
+    expect_json: {"data.items.0.id": 0}   # validasi isi respons (path bertitik)
+
+  # Uji overquota: 429 tidak dihitung error, tetapi dicatat (berapa request sukses sebelum 429, Retry-After).
+  # Aktifkan dengan enabled: true.
+  - name: quota_probe
+    enabled: false
+    path: /limited
+    throttle_status: [429]
+
+  - name: create_order
+    method: POST
+    path: /orders
+    weight: 3
+    payload:
+      mode: combine
+      order: random
+      variables:
+        sku: [SKU-1, SKU-2, SKU-3]
+        qty: [1, 2, 5]
+      body: {sku: "{{sku}}", qty: "{{qty}}", user: "{{email}}"}
+    expect_status: [201]
+
+# Cek langsung ke database & Redis: dijalankan sebelum dan sesudah test.
+# URL boleh pakai ${ENV_VAR}. Query DB hanya SELECT, Redis hanya perintah baca.
+checks:
+  - type: db
+    name: orders_in_db
+    url: sqlite:///demo/demo.db
+    query: SELECT COUNT(*) FROM orders
+    expect: {mode: delta, op: "==", value: "@success:create_order"}   # order baru di DB == respons sukses
+
+  - type: redis
+    name: orders_counter
+    url: redis://127.0.0.1:6379/0
+    command: GET orders:count
+    expect: {mode: delta, op: "==", value: "@success:create_order"}
+
+  - type: redis
+    name: redis_memory
+    url: redis://127.0.0.1:6379/0
+    command: INFO memory
+    field: used_memory_human

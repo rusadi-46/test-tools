@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TestForge</title>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" rel="stylesheet">
+<link href="/static/vuexy-theme.css?v=18" rel="stylesheet">
+</head>
+<body>
+<div class="layout-wrapper">
+  <aside class="layout-menu" id="menu">
+    <div class="app-brand"><span class="brand-logo"><i class="ti ti-bolt"></i></span><span class="brand-text">TestForge</span></div>
+    <ul class="menu-inner">
+      <li class="menu-header">Pengujian</li>
+      <li><a class="menu-link active" data-page="run" href="#run"><i class="ti ti-player-play" aria-hidden="true"></i><span>Uji Beban</span><span class="live-dot" id="liveDot" hidden title="Run sedang berjalan"></span></a></li>
+      <li><a class="menu-link" data-page="builder" data-group="scenario" href="#scenario-form"><i class="ti ti-file-settings" aria-hidden="true"></i><span>Scenario</span></a></li>
+      <li><a class="menu-link" data-page="history" href="#history"><i class="ti ti-history" aria-hidden="true"></i><span>Riwayat</span></a></li>
+      <li class="menu-header">Data &amp; Verifikasi</li>
+      <li><a class="menu-link" data-page="conns" href="#connections"><i class="ti ti-plug-connected" aria-hidden="true"></i><span>Koneksi DB &amp; Redis</span></a></li>
+      <li><a class="menu-link" data-page="watch" href="#watch"><i class="ti ti-eye" aria-hidden="true"></i><span>Watch Redis</span><span class="live-dot" id="lwDot" hidden title="Pemantau aktif"></span></a></li>
+      <li><a class="menu-link" data-page="checks" href="#checks"><i class="ti ti-database" aria-hidden="true"></i><span>Cek &amp; Query</span></a></li>
+      <li class="menu-header">Bantuan</li>
+      <li><a class="menu-link" data-page="guide" href="#guide"><i class="ti ti-book" aria-hidden="true"></i><span>Panduan</span></a></li>
+    </ul>
+  </aside>
+
+  <div class="menu-backdrop" id="menuBackdrop"></div>
+  <div class="layout-page">
+    <nav class="layout-navbar">
+      <button class="btn btn-icon d-lg-none" id="menuToggle" aria-label="Buka menu navigasi" aria-controls="menu"><i class="ti ti-menu-2 fs-4" aria-hidden="true"></i></button>
+      <button class="btn btn-icon d-none d-lg-inline-flex" id="menuCollapse" aria-controls="menu" aria-pressed="false" aria-label="Ciutkan menu navigasi" title="Ciutkan menu"><i class="ti ti-layout-sidebar-left-collapse fs-4" aria-hidden="true"></i></button>
+      <div class="navbar-title" id="pageTitle">Uji Beban</div>
+      <div class="ms-auto d-flex align-items-center gap-2">
+        <a class="btn btn-icon btn-sm" href="#guide" title="Panduan" aria-label="Buka panduan"><i class="ti ti-help-circle fs-5" aria-hidden="true"></i></a>
+        <a class="badge bg-label-secondary status-link" id="statusBadge" href="#run" title="Buka halaman Uji Beban">idle</a>
+        <input type="password" class="form-control form-control-sm token-input d-none" id="token" placeholder="API token">
+      </div>
+    </nav>
+
+    <main class="content">
+      <!-- ============ UJI BEBAN ============ -->
+      <section id="page-run">
+        <div class="row g-4">
+          <div class="col-12">
+            <div class="card run-panel run-panel-wide">
+              <div class="card-header pb-2"><h5 class="card-title mb-0">Atur Pengujian</h5>
+                <div class="text-muted small mt-1" id="runInfo">Memuat scenario…</div></div>
+              <div class="run-panel-body">
+                <section class="panel-step" aria-labelledby="step1">
+                  <h6 class="step-title" id="step1"><span class="step-no">1</span>Apa yang diuji</h6>
+                  <div class="btn-group w-100" role="group" aria-label="Sumber uji">
+                    <input type="radio" class="btn-check" name="src" id="srcQuick" value="quick">
+                    <label class="btn btn-outline-primary btn-sm" for="srcQuick"><i class="ti ti-bolt me-1" aria-hidden="true"></i>1 endpoint</label>
+                    <input type="radio" class="btn-check" name="src" id="srcScenario" value="scenario" checked>
+                    <label class="btn btn-outline-primary btn-sm" for="srcScenario"><i class="ti ti-file-code me-1" aria-hidden="true"></i>Scenario</label>
+                    <input type="radio" class="btn-check" name="src" id="srcCustom" value="custom">
+                    <label class="btn btn-outline-primary btn-sm" for="srcCustom"><i class="ti ti-brand-python me-1" aria-hidden="true"></i>Locustfile</label>
+                  </div>
+                  <div class="scn-only mt-2">
+                    <div class="scn-summary" id="scnSummary"></div>
+                    <div class="d-flex gap-2 mt-2">
+                      <a class="btn btn-sm btn-label-secondary flex-fill" href="#scenario-form"><i class="ti ti-adjustments-horizontal me-1" aria-hidden="true"></i>Ubah lewat form</a>
+                      <a class="btn btn-sm btn-label-secondary flex-fill" href="#scenario-yaml"><i class="ti ti-file-code me-1" aria-hidden="true"></i>Ubah YAML</a>
+                    </div>
+                  </div>
+                  <div class="quick-only mt-2" hidden>
+                    <details class="env-box" id="qCurlBox"><summary class="form-label mb-0">Tempel perintah cURL</summary>
+                      <textarea id="qCurl" class="form-control mono mt-2" rows="4" spellcheck="false" placeholder="curl 'https://api.contoh.com/order' -H 'Content-Type: application/json' --data-raw '{&quot;qty&quot;:1}'"></textarea>
+                      <div class="d-flex align-items-center gap-2 mt-2"><button type="button" class="btn btn-sm btn-label-primary" id="qCurlBtn"><i class="ti ti-wand me-1" aria-hidden="true"></i>Isi form dari cURL</button>
+                        <span class="form-text m-0">Dari DevTools: klik kanan request → Copy as cURL. Tidak dijalankan, hanya dibaca.</span></div></details>
+                    <div class="row g-2 mt-1">
+                      <div class="col-4"><label class="form-label" for="qMethod">Method</label>
+                        <select id="qMethod" class="form-select" data-q="method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option></select></div>
+                      <div class="col-8"><label class="form-label" for="qUrl">URL lengkap</label>
+                        <input id="qUrl" class="form-control mono" data-q="url" placeholder="mis. https://api.contoh.com/health" autocomplete="off"></div>
+                      <div class="col-12"><label class="form-label" for="qExpect">Status sukses</label>
+                        <input id="qExpect" class="form-control" data-q="expect" placeholder="mis. 200, 201 (kosong = semua < 400)"></div>
+                    </div>
+                    <div class="form-text">Header dan body diatur di langkah 3. Butuh alur beberapa endpoint? Klik <b>Jadikan scenario</b> lalu tambah endpoint di sana.</div>
+                  </div>
+                  <div id="customWrap" class="mt-2" hidden>
+                    <label class="form-label" for="cFile">File locustfile</label>
+                    <select id="cFile" class="form-select"></select>
+                    <div class="form-text" id="cDocLine">Salin file .py ke folder <code>locustfiles/</code> di project, lalu buka ulang halaman ini.</div>
+                    <details class="mt-1" id="cDocBox" hidden><summary class="small">Petunjuk dari file</summary><pre class="result mt-2 doc-view" id="cDoc"></pre></details>
+                    <fieldset class="mt-3"><legend class="form-label mb-1">Skenario (tag)</legend>
+                      <div id="cTags" class="tag-grid"></div>
+                      <div class="form-text">Disarankan satu tag per run agar ringkasan mudah dibaca. Tanpa tag = semua task berjalan.</div></fieldset>
+                  </div>
+                </section>
+
+                <section class="panel-step" aria-labelledby="step2">
+                  <h6 class="step-title" id="step2"><span class="step-no">2</span>Seberapa berat</h6>
+                  <div id="presetWrap">
+                    <div class="preset-grid" role="group" aria-label="Preset jenis uji">
+                      <button type="button" class="preset" data-preset="smoke"><b>Smoke</b><span>5 user · 1m</span></button>
+                      <button type="button" class="preset" data-preset="load"><b>Load</b><span>50 user · 5m</span></button>
+                      <button type="button" class="preset" data-preset="stress"><b>Stress</b><span>200 user · 10m</span></button>
+                      <button type="button" class="preset" data-preset="soak"><b>Soak</b><span>50 user · 1j</span></button>
+                    </div>
+                    <div class="form-text" id="presetHint">Pilih preset atau isi manual di bawah.</div>
+                  </div>
+                  <div class="row g-2 mt-1">
+                    <div class="col-4"><label class="form-label" for="users">User</label><input type="number" id="users" class="form-control" value="20" min="1" aria-describedby="loadHelp"></div>
+                    <div class="col-4"><label class="form-label" for="rate">Spawn /dtk</label><input type="number" id="rate" class="form-control" value="5" min="0.1" step="0.1" aria-describedby="loadHelp"></div>
+                    <div class="col-4"><label class="form-label" for="duration">Durasi</label><input id="duration" class="form-control" value="30s" placeholder="30s" aria-describedby="loadHelp"></div>
+                  </div>
+                  <div class="form-text" id="loadHelp">User = user virtual serentak; spawn = user baru per detik. Durasi: <code>30s</code>, <code>5m</code>, <code>1h30m</code>. Ramp-up ±<span id="rampEst">4</span> dtk.</div>
+                  <div class="mt-2"><label class="form-label" for="procs">Proses CPU penguji</label>
+                    <select id="procs" class="form-select" aria-describedby="procsHelp"><option value="">Otomatis</option></select>
+                    <div class="form-text" id="procsHelp">Memuat info mesin…</div></div>
+                  <div class="small mt-2 p-2 rounded bg-label-primary" id="shapeNote" hidden></div>
+                </section>
+
+                <section class="panel-step" aria-labelledby="step3">
+                  <h6 class="step-title" id="step3"><span class="step-no">3</span>Opsi</h6>
+                  <div class="scn-only">
+                    <label class="form-label" for="proxyMode">Rute proxy</label>
+                    <select id="proxyMode" class="form-select">
+                      <option value="">Ikuti scenario</option>
+                      <option value="none">Tanpa proxy (direct)</option>
+                      <option value="proxy">Semua lewat proxy</option>
+                      <option value="mixed">Campuran direct + proxy</option>
+                    </select>
+                    <div id="ratioWrap" class="mt-2" hidden><label class="form-label" for="ratio">Porsi user lewat proxy: <b id="ratioVal">50%</b></label>
+                      <input type="range" id="ratio" class="form-range" min="0" max="100" value="50"></div>
+                    <div class="form-check form-switch mt-3"><input class="form-check-input" type="checkbox" id="runChecks" checked><label class="form-check-label" for="runChecks">Cek DB &amp; Redis sebelum/sesudah</label></div>
+                    <div class="form-text">Watch Redis dan Query DB awal/akhir run untuk scenario diatur di halaman Scenario.</div>
+                  </div>
+                  <div class="quick-only" hidden>
+                    <label class="form-label" for="qHeaders">Header (satu per baris)</label>
+                    <textarea id="qHeaders" class="form-control mono" rows="3" spellcheck="false" data-q="headers" placeholder="Content-Type: application/json&#10;Authorization: Bearer ${API_TOKEN}"></textarea>
+                    <div class="row g-2 mt-1">
+                      <div class="col-8"><label class="form-label" for="qBody">Body</label></div>
+                      <div class="col-4"><select id="qBodyType" class="form-select form-select-sm" data-q="body_type" aria-label="Tipe body"><option value="json">json</option><option value="form">form</option><option value="raw">raw</option></select></div>
+                    </div>
+                    <textarea id="qBody" class="form-control mono" rows="4" spellcheck="false" data-q="body" placeholder='{"ticket_id": 1612, "phone": "8{{rand_int:1000000000:9999999999}}"}'></textarea>
+                    <div class="form-text">Boleh <code>{{rand_int:1:100}}</code>, <code>{{uuid}}</code>, <code>{{today}}</code>, dan <code>${ENV}</code> untuk token agar tidak tersimpan di folder run.</div>
+                    <div class="row g-2 mt-2">
+                      <div class="col-12"><label class="form-label" for="qProxy">Proxy (opsional)</label>
+                        <input id="qProxy" class="form-control mono" data-q="proxy" placeholder="mis. http://203.190.243.181:3128" autocomplete="off"></div>
+                      <div class="col-6"><label class="form-label" for="qP95">SLO p95 (ms)</label><input id="qP95" type="number" class="form-control" data-q="p95" placeholder="mis. 500"></div>
+                      <div class="col-6"><label class="form-label" for="qFail">SLO gagal (%)</label><input id="qFail" type="number" step="0.1" class="form-control" data-q="fail" placeholder="mis. 1"></div>
+                      <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="qTls" data-q="tls" checked><label class="form-check-label" for="qTls">Verifikasi TLS</label></div></div>
+                      <div class="col-12"><button type="button" class="btn btn-sm btn-label-secondary" id="qToScn"><i class="ti ti-file-export me-1" aria-hidden="true"></i>Jadikan scenario (multi-endpoint)</button></div>
+                    </div>
+                  </div>
+                  <div class="custom-only" hidden>
+                    <details class="env-box" id="cEnvBox"><summary class="form-label mb-0">Konfigurasi env (<span id="cEnvN">0</span> variabel)</summary>
+                      <div class="form-text mb-2">Kosong = pakai default di file (ditampilkan samar). Isi <code>""</code> untuk string kosong, mis. <code>PROXY_URL</code> tanpa proxy. Nilai tidak rahasia disimpan di browser ini per file.</div>
+                      <div id="cEnv" class="row g-2"></div></details>
+                    <details class="mt-3 env-box" id="cWatchBox"><summary class="form-label mb-0">Watch Redis selama run <span class="badge bg-label-secondary ms-1" id="cWatchState">mati</span></summary>
+                      <div class="mt-2" id="cWatch"></div></details>
+                    <details class="mt-3 env-box" id="cDbWatchBox"><summary class="form-label mb-0">Query DB awal &amp; akhir run <span class="badge bg-label-secondary ms-1" id="cDbWatchState">mati</span></summary>
+                      <div class="mt-2" id="cDbWatch"></div></details>
+                  </div>
+                </section>
+              </div>
+              <div class="run-panel-foot">
+                <button class="btn btn-primary flex-grow-1" id="startBtn"><i class="ti ti-player-play me-1" aria-hidden="true"></i>Mulai</button>
+                <button class="btn btn-label-danger" id="stopBtn" disabled><i class="ti ti-player-stop me-1" aria-hidden="true"></i>Stop</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12" id="runIdle">
+            <div class="card"><div class="card-body run-idle">
+              <i class="ti ti-chart-line" aria-hidden="true"></i>
+              <div><div class="fw-semibold">Belum ada run yang ditampilkan</div>
+                <div class="text-muted small">Atur pengujian di atas lalu klik <b>Mulai</b>, atau buka hasil lama dari <a href="#history">Riwayat</a>.</div></div>
+            </div></div>
+          </div>
+
+          <div class="col-12 d-flex flex-column gap-3" id="runResults" hidden>
+            <div class="card"><div class="card-body">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-label-secondary" id="runStatus">belum ada run</span>
+                <span class="mono text-muted small" id="runHost"></span>
+                <span class="ms-auto small text-muted" id="runMeta"></span>
+                <button type="button" class="btn btn-sm btn-label-secondary" id="runClose" hidden title="Kosongkan tampilan; data tetap ada di Riwayat"><i class="ti ti-x me-1" aria-hidden="true"></i>Tutup hasil</button>
+              </div>
+              <div class="d-flex justify-content-between small mb-1"><span id="progLabel">Waktu berjalan</span><span class="mono" id="progText">-</span></div>
+              <div class="progress run-progress" role="progressbar" aria-label="Progres run" aria-valuemin="0" aria-valuemax="100" id="progBar"><div class="progress-bar" style="width:0%"></div></div>
+              <div id="verdict" class="mt-3" aria-live="polite"></div>
+            </div></div>
+            <div class="row g-3" id="stats">
+              <div class="col-6 col-md-4 col-xl-2"><div class="card stat"><div class="card-body"><span class="avatar bg-label-primary"><i class="ti ti-users" aria-hidden="true"></i></span><div><div class="stat-value" id="sUsers">0</div><div class="stat-label">User aktif</div></div></div></div></div>
+              <div class="col-6 col-md-4 col-xl-2"><div class="card stat"><div class="card-body"><span class="avatar bg-label-info"><i class="ti ti-gauge" aria-hidden="true"></i></span><div><div class="stat-value" id="sRps">0</div><div class="stat-label">RPS saat ini</div></div></div></div></div>
+              <div class="col-6 col-md-4 col-xl-2"><div class="card stat"><div class="card-body"><span class="avatar bg-label-secondary"><i class="ti ti-arrows-exchange" aria-hidden="true"></i></span><div><div class="stat-value" id="sReq">0</div><div class="stat-label">Total request</div></div></div></div></div>
+              <div class="col-6 col-md-4 col-xl-2"><div class="card stat"><div class="card-body"><span class="avatar bg-label-danger" id="sFailIcon"><i class="ti ti-alert-triangle" aria-hidden="true"></i></span><div><div class="stat-value" id="sFail">0%</div><div class="stat-label">Gagal (<span id="sFailN">0</span>)</div></div></div></div></div>
+              <div class="col-6 col-md-4 col-xl-2"><div class="card stat"><div class="card-body"><span class="avatar bg-label-success"><i class="ti ti-clock" aria-hidden="true"></i></span><div><div class="stat-value" id="sMed">0</div><div class="stat-label">Median (ms)</div></div></div></div></div>
+              <div class="col-6 col-md-4 col-xl-2"><div class="card stat"><div class="card-body"><span class="avatar bg-label-warning"><i class="ti ti-clock-exclamation" aria-hidden="true"></i></span><div><div class="stat-value" id="sP95">0</div><div class="stat-label">p95 (ms)</div></div></div></div></div>
+            </div>
+          </div>
+
+          <div class="col-12" id="runTabs" hidden>
+            <div class="card">
+              <div class="card-header pb-0 tabs-head">
+                <ul class="nav nav-tabs run-tabs" role="tablist">
+                  <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-stats" type="button" role="tab"><i class="ti ti-table me-1" aria-hidden="true"></i>Statistik</button></li>
+                  <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-charts" type="button" role="tab"><i class="ti ti-chart-line me-1" aria-hidden="true"></i>Grafik</button></li>
+                  <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-fail" type="button" role="tab"><i class="ti ti-alert-triangle me-1" aria-hidden="true"></i>Kegagalan <span class="badge rounded-pill bg-label-secondary ms-1" id="cntFail">0</span></button></li>
+                  <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-exc" type="button" role="tab"><i class="ti ti-bug me-1" aria-hidden="true"></i>Exceptions <span class="badge rounded-pill bg-label-secondary ms-1" id="cntExc">0</span></button></li>
+                  <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-ratio" type="button" role="tab"><i class="ti ti-chart-pie me-1" aria-hidden="true"></i>Rasio</button></li>
+                  <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-analysis" type="button" role="tab"><i class="ti ti-stairs-up me-1" aria-hidden="true"></i>Tahap &amp; Kuota <span class="badge rounded-pill bg-label-warning ms-1" id="cntAna" hidden>!</span></button></li>
+                  <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-verify" type="button" role="tab"><i class="ti ti-checklist me-1" aria-hidden="true"></i>Verifikasi <span class="badge rounded-pill bg-label-secondary ms-1" id="cntVer" hidden></span></button></li>
+                  <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-watch" type="button" role="tab"><i class="ti ti-eye me-1" aria-hidden="true"></i>Watch Redis <span class="badge rounded-pill bg-label-secondary ms-1" id="cntWatch" hidden></span></button></li>
+                  <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-dbw" type="button" role="tab"><i class="ti ti-database-search me-1" aria-hidden="true"></i>Query DB <span class="badge rounded-pill bg-label-secondary ms-1" id="cntDbw" hidden></span></button></li>
+                  <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-res" type="button" role="tab"><i class="ti ti-cpu me-1" aria-hidden="true"></i>Mesin Penguji</button></li>
+                  <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-log" type="button" role="tab" id="logTabBtn"><i class="ti ti-terminal-2 me-1" aria-hidden="true"></i>Log</button></li>
+                  <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-dl" type="button" role="tab"><i class="ti ti-download me-1" aria-hidden="true"></i>Unduh</button></li>
+                </ul>
+              </div>
+              <div class="tab-content">
+                <div class="tab-pane fade show active" id="tab-stats" role="tabpanel">
+                  <div class="card-body ep-list">
+                    <div id="statTotal"></div>
+                    <div id="statRows"><div class="empty-state">Belum ada data. Pilih jenis uji lalu klik <b>Mulai</b>.</div></div>
+                  </div>
+                  <div class="text-muted small px-4 pb-3">Waktu respons dalam milidetik. Median/p90/p95/p99/p99.9 = 50%, 90%, 95%, 99%, 99,9% request selesai di bawah nilai ini. RPS rata-rata = seluruh run (sama dengan Requests/s Locust); RPS akhir = ±10 detik terakhir. Throttle = respons ditolak kuota/rate limit (bukan error).</div>
+                </div>
+                <div class="tab-pane fade" id="tab-charts" role="tabpanel"><div class="card-body">
+                  <div class="empty-state" id="chartEmpty">Grafik muncul setelah run berjalan beberapa detik.</div>
+                  <div id="chartWrap" hidden>
+                    <h6 class="chart-title">Total request per detik</h6><div class="chart-box"><canvas id="chartRps" aria-label="Grafik RPS dan gagal per detik" role="img"></canvas></div>
+                    <h6 class="chart-title mt-4">Waktu respons (ms)</h6><div class="chart-box"><canvas id="chartLat" aria-label="Grafik median dan p95 waktu respons" role="img"></canvas></div>
+                    <div id="epChartWrap" hidden>
+                      <div class="d-flex flex-wrap align-items-end gap-2 mt-4 mb-2">
+                        <h6 class="chart-title mb-0 me-auto">Per endpoint</h6>
+                        <div><label class="form-label small mb-0" for="epMetric">Metrik</label>
+                          <select id="epMetric" class="form-select form-select-sm"><option value="0">Req/s</option><option value="2">p95 (ms)</option><option value="1">Gagal/s</option></select></div>
+                        <div><label class="form-label small mb-0" for="epPick">Endpoint</label>
+                          <select id="epPick" class="form-select form-select-sm"><option value="">Semua (gabung)</option></select></div>
+                      </div>
+                      <div class="chart-box"><canvas id="chartEp" aria-label="Grafik metrik per endpoint" role="img"></canvas></div>
+                      <div class="form-text">Satu garis per endpoint. Klik nama di legenda untuk menyembunyikan/menampilkan garis. Maksimal 10 endpoint dengan request terbanyak.</div>
+                    </div>
+                    <h6 class="chart-title mt-4">Jumlah user</h6><div class="chart-box"><canvas id="chartUsers" aria-label="Grafik jumlah user aktif" role="img"></canvas></div>
+                  </div></div></div>
+                <div class="tab-pane fade" id="tab-fail" role="tabpanel">
+                  <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Metode</th><th>Endpoint</th><th>Pesan error</th><th class="text-end">Jumlah</th></tr></thead>
+                    <tbody id="errRows"><tr><td colspan="4" class="text-center text-muted py-4">Tidak ada kegagalan.</td></tr></tbody></table></div></div>
+                <div class="tab-pane fade" id="tab-exc" role="tabpanel"><div class="card-body" id="excList"><div class="empty-state">Tidak ada exception dari kode user Locust.</div></div></div>
+                <div class="tab-pane fade" id="tab-ratio" role="tabpanel"><div class="card-body" id="ratioBody"><div class="empty-state">Memuat rasio dari scenario…</div></div></div>
+                <div class="tab-pane fade" id="tab-analysis" role="tabpanel"><div class="card-body">
+                  <h6>Laporan per tahap</h6>
+                  <div id="stageEmpty" class="empty-state">Hanya untuk scenario dengan pola beban (<code>shape</code>: step/ramp/spike/custom).</div>
+                  <div id="stageWrap" hidden><div id="breakAlert"></div>
+                    <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Tahap</th><th class="text-end">User</th><th>Waktu</th><th class="text-end">Req/s</th><th class="text-end">p95 (ms)</th><th class="text-end">Gagal</th><th>Status</th></tr></thead><tbody id="stageRows"></tbody></table></div></div>
+                  <h6 class="mt-4">Deteksi kuota / rate limit</h6>
+                  <div id="quotaEmpty" class="empty-state">Belum ada respons throttle (mis. 429).</div>
+                  <div class="table-responsive" id="quotaWrap" hidden><table class="table mb-0"><thead><tr><th>Endpoint</th><th class="text-end">Respons throttle</th><th class="text-end">Sukses sebelum throttle pertama</th><th>Retry-After</th></tr></thead><tbody id="quotaRows"></tbody></table></div>
+                </div></div>
+                <div class="tab-pane fade" id="tab-verify" role="tabpanel">
+                  <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Cek</th><th>Sebelum</th><th>Sesudah</th><th>Evaluasi</th></tr></thead>
+                    <tbody id="evalRows"><tr><td colspan="4" class="text-center text-muted py-4">SLO dan cek DB/Redis dievaluasi setelah run selesai.</td></tr></tbody></table></div></div>
+                <div class="tab-pane fade" id="tab-watch" role="tabpanel"><div class="card-body">
+                  <div class="empty-state" id="watchEmpty">Watch Redis belum diatur untuk run ini. Atur di halaman Scenario (bagian <b>Watch Redis</b>) atau di langkah 3 Locustfile kustom. Untuk memantau tanpa run, pakai menu <a href="#watch">Watch Redis</a>.</div>
+                  <div id="watchWrap" hidden>
+                    <div class="small text-muted mb-2" id="watchInfo"></div>
+                    <div id="watchAlert"></div>
+                    <div class="chart-box mb-3" id="watchChartBox"><canvas id="chartWatch" role="img" aria-label="Grafik nilai key Redis"></canvas></div>
+                    <div class="table-responsive"><table class="table table-hover mb-0"><thead><tr><th>Key</th><th class="text-end">Awal</th><th class="text-end">Sekarang</th><th class="text-end">Δ</th><th class="text-end">Min</th><th>Tren</th><th>Status</th></tr></thead>
+                      <tbody id="watchRows"></tbody></table></div>
+                    <div class="form-text" id="watchFoot"></div>
+                  </div></div></div>
+                <div class="tab-pane fade" id="tab-dbw" role="tabpanel"><div class="card-body">
+                  <div class="empty-state" id="dbwEmpty">Query DB awal &amp; akhir run belum diatur. Mode Scenario: blok <code>watch_db</code> (contoh di <code>scenarios/overquota_*.yaml</code>) atau Form Scenario bagian <b>Query DB awal &amp; akhir run</b>. Mode Locustfile: langkah 3, bagian <b>Query DB awal &amp; akhir run</b>.</div>
+                  <div id="dbwWrap" hidden>
+                    <div class="small text-muted mb-2" id="dbwInfo"></div>
+                    <div id="dbwAlert"></div>
+                    <div class="dbw-list" id="dbwRows"></div>
+                  </div></div></div>
+                <div class="tab-pane fade" id="tab-res" role="tabpanel"><div class="card-body">
+                  <div class="empty-state" id="resEmpty">Data CPU/RAM mesin penguji muncul saat run berjalan.</div>
+                  <div id="resCard" hidden>
+                    <div id="resWarn"></div>
+                    <div class="row g-2 mb-3" id="resTiles"></div>
+                    <div class="row g-3"><div class="col-lg-6"><div class="chart-box sm"><canvas id="chartCpu" role="img" aria-label="Grafik CPU"></canvas></div></div>
+                      <div class="col-lg-6"><div class="chart-box sm"><canvas id="chartMem" role="img" aria-label="Grafik RAM"></canvas></div></div></div>
+                    <div class="text-muted small mt-2" id="resInfo"></div></div>
+                </div></div>
+                <div class="tab-pane fade" id="tab-log" role="tabpanel"><div class="card-body">
+                  <div class="d-flex align-items-center gap-2 mb-2"><span class="small text-muted">200 baris terakhir <code>locust.log</code>, diperbarui otomatis selama tab ini terbuka.</span>
+                    <button class="btn btn-sm btn-label-secondary ms-auto" id="logRefresh"><i class="ti ti-refresh" aria-hidden="true"></i> Muat ulang</button></div>
+                  <pre class="result log-view" id="logOut">-</pre></div></div>
+                <div class="tab-pane fade" id="tab-dl" role="tabpanel"><div class="card-body">
+                  <div class="row g-3">
+                    <div class="col-md-6"><h6>Data mentah (CSV)</h6><div class="d-grid gap-2">
+                      <button class="btn btn-label-secondary text-start" data-csv="stats"><i class="ti ti-file-spreadsheet me-1" aria-hidden="true"></i>Statistik per endpoint</button>
+                      <button class="btn btn-label-secondary text-start" data-csv="stats_history"><i class="ti ti-file-spreadsheet me-1" aria-hidden="true"></i>Riwayat statistik per detik</button>
+                      <button class="btn btn-label-secondary text-start" data-csv="failures"><i class="ti ti-file-spreadsheet me-1" aria-hidden="true"></i>Kegagalan</button>
+                      <button class="btn btn-label-secondary text-start" data-csv="exceptions"><i class="ti ti-file-spreadsheet me-1" aria-hidden="true"></i>Exceptions</button></div></div>
+                    <div class="col-md-6"><h6>Laporan lengkap</h6><div class="d-grid gap-2">
+                      <button class="btn btn-label-primary text-start" data-report="html"><i class="ti ti-file-report me-1" aria-hidden="true"></i>Laporan HTML (siap dibagikan/dicetak)</button>
+                      <button class="btn btn-label-secondary text-start" data-report="md"><i class="ti ti-markdown me-1" aria-hidden="true"></i>Markdown</button>
+                      <button class="btn btn-label-secondary text-start" data-report="json"><i class="ti ti-braces me-1" aria-hidden="true"></i>JSON mentah</button></div></div>
+                  </div>
+                  <div class="text-muted small mt-3" id="dlInfo">Unduhan memakai run yang sedang ditampilkan.</div>
+                </div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ SCENARIO: sakelar Form / YAML ============ -->
+      <div class="scn-switch" id="scnSwitch" hidden>
+        <div class="btn-group" role="group" aria-label="Mode edit scenario">
+          <a class="btn btn-sm btn-outline-primary" data-page="builder" href="#scenario-form"><i class="ti ti-adjustments-horizontal me-1" aria-hidden="true"></i>Form</a>
+          <a class="btn btn-sm btn-outline-primary" data-page="scenario" href="#scenario-yaml"><i class="ti ti-file-code me-1" aria-hidden="true"></i>YAML</a>
+        </div>
+        <span class="small text-muted d-none d-md-inline">Form dan YAML selalu sinkron.</span>
+        <a class="btn btn-sm btn-primary ms-auto" href="#run"><i class="ti ti-player-play me-1" aria-hidden="true"></i>Jalankan scenario ini</a>
+        <nav class="jump-bar w-100" id="jumpBar" aria-label="Lompat ke bagian form" hidden></nav>
+      </div>
+
+      <!-- ============ FORM PENGATURAN ============ -->
+      <section id="page-builder" hidden>
+        <div id="bStatus"></div>
+        <div id="builder"></div>
+      </section>
+
+      <!-- ============ WATCH REDIS MANDIRI ============ -->
+      <section id="page-watch" hidden>
+        <div class="row g-4">
+          <div class="col-xl-4">
+            <div class="card run-panel">
+              <div class="card-header pb-2"><h5 class="card-title mb-0">Pantau Key Redis</h5>
+                <div class="text-muted small mt-1">Tanpa menjalankan uji beban. Cocok untuk uji manual, menunggu callback, atau mengamati quota di staging.</div></div>
+              <div class="run-panel-body">
+                <section class="panel-step">
+                  <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                    <h6 class="step-title mb-0"><span class="step-no">1</span>Key</h6>
+                    <button type="button" class="btn btn-sm btn-label-secondary" id="lwFromScn" title="Salin bagian watch dari scenario yang sedang dibuka"><i class="ti ti-file-import me-1" aria-hidden="true"></i>Ambil dari scenario</button>
+                  </div>
+                  <div id="lwEditor"></div>
+                </section>
+                <section class="panel-step">
+                  <h6 class="step-title"><span class="step-no">2</span>Lama pemantauan</h6>
+                  <label class="form-label" for="lwMinutes">Berhenti otomatis setelah</label>
+                  <select id="lwMinutes" class="form-select">
+                    <option value="5">5 menit</option><option value="15">15 menit</option><option value="30" selected>30 menit</option>
+                    <option value="60">1 jam</option><option value="120">2 jam</option><option value="480">8 jam</option>
+                  </select>
+                  <div class="form-text">Hanya satu pemantau mandiri yang aktif; memulai yang baru menghentikan yang lama. Beban: satu MGET per interval.</div>
+                </section>
+              </div>
+              <div class="run-panel-foot">
+                <button class="btn btn-primary flex-grow-1" id="lwStart"><i class="ti ti-eye me-1" aria-hidden="true"></i>Mulai pantau</button>
+                <button class="btn btn-label-danger" id="lwStop" disabled><i class="ti ti-player-stop me-1" aria-hidden="true"></i>Stop</button>
+              </div>
+            </div>
+          </div>
+          <div class="col-xl-8">
+            <div class="card">
+              <div class="card-header d-flex flex-wrap gap-2 align-items-center">
+                <h5 class="card-title mb-0">Hasil</h5>
+                <span class="badge bg-label-secondary" id="lwStatus">belum mulai</span>
+                <span class="small text-muted ms-auto" id="lwTime"></span>
+              </div>
+              <div class="card-body pt-0" aria-live="polite">
+                <div class="empty-state" id="lwEmpty">Isi key atau pola di kiri, klik <b>Tes key</b> untuk memastikan key ditemukan, lalu <b>Mulai pantau</b>.</div>
+                <div id="lwWrap" hidden>
+                  <div class="small text-muted mb-2" id="lwInfo"></div>
+                  <div id="lwAlert"></div>
+                  <div class="chart-box mb-3" id="lwChartBox"><canvas id="lwCanvas" role="img" aria-label="Grafik nilai key Redis"></canvas></div>
+                  <div class="table-responsive"><table class="table table-hover mb-0"><thead><tr><th>Key</th><th class="text-end">Awal</th><th class="text-end">Sekarang</th><th class="text-end">Δ</th><th class="text-end">Min</th><th>Tren</th><th>Status</th></tr></thead>
+                    <tbody id="lwRows"></tbody></table></div>
+                  <div class="form-text" id="lwFoot"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ PANDUAN ============ -->
+      <section id="page-guide" hidden>
+        <div class="row g-4">
+          <div class="col-lg-3 d-none d-lg-block">
+            <nav class="card guide-toc" aria-label="Isi panduan"><div class="card-body">
+              <div class="small fw-semibold text-uppercase text-muted mb-2">Isi</div>
+              <a href="#guide" data-g="g-start">Mulai cepat</a>
+              <a href="#guide" data-g="g-quick">Uji cepat 1 endpoint</a>
+              <a href="#guide" data-g="g-scenario">Uji beban dengan scenario</a>
+              <a href="#guide" data-g="g-flow">Alur multi-endpoint</a>
+              <a href="#guide" data-g="g-custom">Locustfile kustom</a>
+              <a href="#guide" data-g="g-quota">Uji overquota</a>
+              <a href="#guide" data-g="g-watch">Watch Redis</a>
+              <a href="#guide" data-g="g-dbwatch">Query DB awal &amp; akhir</a>
+              <a href="#guide" data-g="g-checks">Koneksi &amp; cek DB/Redis</a>
+              <a href="#guide" data-g="g-scale">Beban besar &amp; mesin penguji</a>
+              <a href="#guide" data-g="g-read">Membaca hasil</a>
+              <a href="#guide" data-g="g-cli">CLI &amp; CI</a>
+              <a href="#guide" data-g="g-trouble">Masalah umum</a>
+              <a href="#guide" data-g="g-safe">Keamanan</a>
+            </div></nav>
+          </div>
+          <div class="col-lg-9 guide">
+            <div class="card" id="g-start"><div class="card-body">
+              <h5>Mulai cepat</h5>
+              <ol>
+                <li>Jalankan console dari folder project: <code>env/bin/python -m stresstest serve</code>, lalu buka <code>http://127.0.0.1:8000</code>. Setelah mengubah kode atau menarik versi baru, hentikan (Ctrl+C) lalu jalankan lagi.</li>
+                <li>Buat profil Redis/DB di <a href="#connections">Koneksi DB &amp; Redis</a> bila butuh verifikasi data atau Watch Redis.</li>
+                <li>Siapkan target di <a href="#scenario-form">Scenario</a>: host, endpoint, payload, batas SLO. Atau taruh locustfile yang sudah ada di folder <code>locustfiles/</code>.</li>
+                <li>Buka <a href="#run">Uji Beban</a> dan pilih sumber uji: <b>1 endpoint</b> (uji cepat tanpa scenario), <b>Scenario</b>, atau <b>Locustfile</b>. Atur beban, klik <b>Mulai</b>. Hasil tampil langsung dan tersimpan di <a href="#history">Riwayat</a>; halaman Uji Beban kosong lagi setelah ditutup atau dibuka ulang.</li>
+              </ol>
+              <div class="guide-tip">Mulai selalu dengan <b>Smoke</b> (5 user, 1 menit) untuk memastikan request benar, baru naikkan beban.</div>
+            </div></div>
+
+            <div class="card" id="g-quick"><div class="card-body">
+              <h5>Uji cepat 1 endpoint</h5>
+              <p>Untuk menguji satu API tanpa membuat scenario. Di <a href="#run">Uji Beban</a> pilih <b>1 endpoint</b>.</p>
+              <ol>
+                <li>Isi method dan URL lengkap, atau buka <b>Tempel perintah cURL</b>: di DevTools browser klik kanan request → <i>Copy as cURL</i>, tempel, lalu klik <b>Isi form dari cURL</b>. cURL hanya dibaca, tidak dijalankan.</li>
+                <li>Di langkah 3 periksa header dan body, isi <b>Status sukses</b> (mis. <code>200</code>), proxy bila host hanya terjangkau lewat proxy, dan batas SLO p95/gagal.</li>
+                <li>Klik <b>Mulai</b>. Butuh lebih dari satu endpoint? Klik <b>Jadikan scenario</b> lalu tambah endpoint di halaman Scenario.</li>
+              </ol>
+              <div class="guide-tip">Token/cookie hasil cURL ikut tersimpan di folder run. Ganti dengan <code>${API_TOKEN}</code> dan set env-nya sebelum menjalankan console.</div>
+            </div></div>
+
+            <div class="card" id="g-scenario"><div class="card-body">
+              <h5>Uji beban dengan scenario</h5>
+              <p>Scenario adalah file YAML di folder <code>scenarios/</code>. Halaman <b>Scenario</b> punya dua tampilan yang selalu sinkron: <b>Form</b> untuk mengisi per bagian, dan <b>YAML</b> untuk mengedit teks, menyimpan, dan memuat file.</p>
+              <ul>
+                <li><b>Endpoint</b>: method, path, bobot (seberapa sering dipanggil), payload, dan ekspektasi respons (<code>expect_status</code>, <code>expect_json</code>, <code>expect_text</code>). Respons yang tidak sesuai ekspektasi dihitung gagal.</li>
+                <li><b>Payload</b> mendukung variabel acak seperti <code>{{rand_int:1:100}}</code>, <code>{{today}}</code>, dan <code>${ENV}</code> untuk nilai rahasia atau yang berubah per run (juga di header, path, query, dan cookie). Env harus di-set sebelum server console dijalankan; run ditolak bila ada yang belum di-set.</li>
+                <li><b>Proxy</b>: <code>none</code> (langsung), <code>proxy</code> (semua lewat proxy), atau <code>mixed</code> (sebagian user lewat proxy). Bisa ditimpa per run di langkah 3 Uji Beban.</li>
+                <li><b>Login</b> sekali per user dengan akun bergiliran, token dipakai di semua request dan otomatis login ulang saat token kedaluwarsa (status 401).</li>
+                <li><b>HTTP client</b> (Target &amp; Global): <code>fast</code> (default, FastHttpUser, hemat CPU) atau <code>standard</code> (HttpUser/requests) bila target bermasalah dengan client fast.</li>
+                <li><b>Pola beban</b> (step, ramp, spike, custom) menggantikan jumlah user dan durasi di Uji Beban, dan menghasilkan laporan per tahap.</li>
+              </ul>
+              <table class="table table-sm guide-table"><thead><tr><th>Preset</th><th>Beban</th><th>Gunanya</th></tr></thead><tbody>
+                <tr><td>Smoke</td><td>5 user · 1 menit</td><td>Memastikan request dan ekspektasi benar</td></tr>
+                <tr><td>Load</td><td>50 user · 5 menit</td><td>Beban normal yang diharapkan</td></tr>
+                <tr><td>Stress</td><td>200 user · 10 menit</td><td>Mencari titik patah</td></tr>
+                <tr><td>Soak</td><td>50 user · 1 jam</td><td>Kebocoran memori, koneksi, atau degradasi lambat</td></tr>
+              </tbody></table>
+            </div></div>
+
+            <div class="card" id="g-flow"><div class="card-body">
+              <h5>Alur multi-endpoint (extract &amp; SLO per endpoint)</h5>
+              <p>Untuk alur seperti buat order → lihat detail → bayar, nilai dari respons satu endpoint dipakai endpoint berikutnya.</p>
+              <ul>
+                <li>Set <b>Urutan endpoint</b> ke <code>sequence</code> (Target &amp; Global) agar tiap user menjalankan endpoint berurutan.</li>
+                <li>Di detail endpoint pembuat, isi <b>Ambil dari respons (extract)</b>: nama variabel <code>order_id</code>, sumber <code>data.id</code> (path JSON), <code>header:X-Order-Id</code>, atau <code>cookie:sid</code>.</li>
+                <li>Pakai <code>{{order_id}}</code> di path, query, atau body endpoint berikutnya. Kartu endpoint menampilkan label <i>menghasilkan</i> / <i>memakai</i>.</li>
+                <li>Bila nilai tidak ada di respons, request pembuat dihitung gagal; endpoint pemakai tidak dikirim dan dicatat gagal "variabel belum ada".</li>
+                <li><b>SLO khusus endpoint</b> (gagal %, p95, rata-rata) dinilai terpisah di tab Verifikasi, supaya endpoint lambat tidak tertutup rata-rata endpoint cepat.</li>
+                <li>Tiap endpoint boleh punya header, cookie, query, body, dan ekspektasi sendiri, mis. satu memakai cookie sesi dan satu GET biasa. Cookie endpoint hanya dikirim ke endpoint itu.</li>
+                <li>Hasil dipisah per endpoint di tab <b>Statistik</b>. Tab <b>Grafik</b> punya bagian <b>Per endpoint</b>: pilih metrik (Req/s, p95, Gagal/s), lalu tampilkan semua endpoint dalam satu grafik bergaris (klik legenda untuk menyembunyikan) atau satu endpoint saja.</li>
+              </ul>
+            </div></div>
+
+            <div class="card" id="g-custom"><div class="card-body">
+              <h5>Locustfile kustom</h5>
+              <p>Locustfile yang sudah ada bisa dijalankan tanpa diubah.</p>
+              <ol>
+                <li>Salin file <code>.py</code> ke folder <code>locustfiles/</code> (tidak ada upload lewat browser karena isinya kode yang dieksekusi), lalu muat ulang halaman.</li>
+                <li>Di Uji Beban pilih <b>Locustfile</b>, lalu pilih file. Daftar tag, env, dan petunjuk dibaca dari file yang dipilih (file tidak dijalankan saat dibaca). Centang tag skenario; satu tag per run membuat ringkasan mudah dibaca, tanpa tag berarti semua task berjalan.</li>
+                <li>Isi <b>Konfigurasi env</b> bila perlu. Kosong berarti memakai default di file (ditampilkan samar; <i>(dihitung di file)</i> berarti default berupa ekspresi seperti tanggal hari ini). Isi <code>""</code> untuk string kosong. Nilai tidak rahasia diingat per file; nilai rahasia (nama berisi PASS/TOKEN/KEY) harus diisi ulang dan disamarkan di riwayat.</li>
+                <li><b>Proses CPU penguji</b> default 1 untuk locustfile. Lebih dari 1 boleh, tetapi hitungan yang disimpan skrip di variabel modul (mis. ringkasan akhir) hanya mencakup satu proses.</li>
+              </ol>
+              <p class="mb-0">Bila skrip menyetel <code>environment.process_exit_code = 1</code>, run dinyatakan <b>Tidak lolos</b>. Blok cetakan mulai baris <code>=== RINGKASAN</code> ditampilkan di kesimpulan.</p>
+            </div></div>
+
+            <div class="card" id="g-quota"><div class="card-body">
+              <h5>Uji overquota</h5>
+              <p>Tujuannya memastikan jumlah order sukses tidak melebihi quota walau banyak user berebut bersamaan.</p>
+              <ul>
+                <li>Pakai <code>scenarios/overquota_rebutan.yaml</code>, <code>overquota_qty_acak.yaml</code>, atau <code>overquota_over_request.yaml</code>, atau locustfile <code>overquota_order.py</code> dengan tag yang sesuai.</li>
+                <li><b>Promo KTP</b> (tiket <code>promo_ktp=true</code>): <code>overquota_ktp_valid.yaml</code> (L-11, NIK sesuai regional harus lolos sampai quota habis; set env <code>NIK_PREFIX_VALID</code>, mis. <code>3275</code>) dan <code>overquota_ktp_invalid.yaml</code> (L-12, NIK awalan <code>99</code> harus selalu ditolak <code>invalid_nik</code>; order sukses dihitung gagal dan quota tidak boleh berubah). Ganti <code>ticket_id</code> di body dan pola Watch dengan tiket KTP.</li>
+                <li>Limit per NIK tiket KTP (L-17) butuh no HP/NIK tetap per user, jadi jalankan lewat Locustfile <code>overquota_order.py</code> tag <code>limit_user</code> dengan env <code>NIK_PREFIX_VALID</code>.</li>
+                <li>API yang selalu membalas HTTP 200 dengan status bisnis di body memakai <code>throttle_json</code>, mis. <code>{status: [401], message_key: [error_limit_quota]}</code>. Respons yang cocok dihitung <b>ditolak quota</b> (wajar), bukan gagal.</li>
+                <li>Cek Redis sebelum/sesudah dengan <code>expect: {mode: delta, op: "==", value: "-@success:order"}</code>: sisa quota harus turun persis sebanyak order sukses.</li>
+                <li>Aktifkan Watch Redis pada key quota. Nilai minus ditandai sebagai <b>kemungkinan oversell</b>.</li>
+                <li>Semua scenario overquota sudah berisi <b>Query DB awal &amp; akhir run</b> (<code>watch_db</code>): jumlah order/qty tercatat dan order per status, diambil sebelum dan sesudah run. Sesuaikan nama tabel/kolom, <code>ticket_id</code> di <code>params</code>, dan profil koneksi <code>db_ticket</code>. Selisih order di DB harus sama dengan order sukses dan penurunan quota di Watch Redis.</li>
+              </ul>
+              <div class="guide-tip">Reset quota di Redis sebelum tiap run, kalau tidak, run berikutnya langsung ditolak semua.</div>
+            </div></div>
+
+            <div class="card" id="g-watch"><div class="card-body">
+              <h5>Watch Redis</h5>
+              <p>Merekam nilai key Redis setiap interval, menampilkan nilai awal, sekarang, perubahan, minimum, dan grafik.</p>
+              <ul>
+                <li><b>Selama run</b>: atur di bagian Watch Redis pada Scenario, atau di langkah 3 untuk Locustfile kustom. Hasil ada di tab <b>Watch Redis</b>.</li>
+                <li><b>Mandiri</b>: menu <a href="#watch">Watch Redis</a>, tanpa uji beban. Berhenti otomatis sesuai waktu yang dipilih.</li>
+                <li>Isi <b>key persis</b> (satu per baris) atau <b>pola</b> seperti <code>*_product_quota_{{today_compact}}_1612_*</code>. Key persis lebih ringan daripada pola.</li>
+                <li>Klik <b>Tes key</b> dulu untuk memastikan key ditemukan.</li>
+                <li><b>Tandai jika &lt;</b> (default 0): key yang pernah di bawah nilai ini ditandai merah dan membuat run Tidak lolos.</li>
+              </ul>
+              <p class="mb-0 small text-muted">Beban ke Redis kecil: satu MGET per interval (minimal 1 detik), pola memakai SCAN berbatas dan tidak pernah KEYS, satu koneksi dengan timeout 2 detik, dan sampling diperlambat otomatis saat Redis error.</p>
+            </div></div>
+
+            <div class="card" id="g-dbwatch"><div class="card-body">
+              <h5>Query DB awal &amp; akhir run</h5>
+              <p>Menjalankan query SELECT dua kali: sesaat sebelum beban dimulai dan setelah run selesai (setelah jeda singkat agar order terakhir tercatat). Tab <b>Query DB</b> menampilkan nilai awal, akhir, selisih, dan baris hasil keduanya.</p>
+              <ul>
+                <li><b>Mode Scenario</b>: Form Scenario bagian <b>Query DB awal &amp; akhir run</b>, atau blok <code>watch_db</code> di YAML. <b>Mode Locustfile</b> (mis. <code>overquota_order.py</code>): langkah 3, bagian <b>Query DB awal &amp; akhir run</b> (disimpan per file di browser). Pilih profil koneksi DB dari menu Koneksi DB &amp; Redis.</li>
+                <li>Angka di kolom pertama baris pertama dipakai untuk selisih. Query yang menghasilkan teks (mis. <code>GROUP BY status</code>) tetap ditampilkan barisnya.</li>
+                <li>Pakai parameter (<code>:ticket_id</code> + <code>params</code>), bukan menempel nilai di SQL.</li>
+                <li>Klik <b>Tes query</b> di bawah tiap query untuk menjalankannya sekali (read-only) dan melihat hasilnya sebelum run.</li>
+                <li>Query error tidak menghentikan run; pesannya tampil di kartu query dan kesimpulan menjadi <b>Perlu ditinjau</b>. Untuk pass/fail otomatis (mis. selisih harus = order sukses), pakai <b>Cek DB</b> dengan <code>expect</code>.</li>
+              </ul>
+              <p class="mb-0 small text-muted">Aman untuk DB yang sedang diuji: hanya dua kali query per item (tanpa polling selama run), satu statement SELECT/WITH/SHOW/EXPLAIN, transaksi read-only lalu rollback, koneksi ditutup setelah dipakai, maks 10 query. Password tidak ikut tersimpan di pesan error.</p>
+            </div></div>
+
+            <div class="card" id="g-checks"><div class="card-body">
+              <h5>Koneksi &amp; cek DB/Redis</h5>
+              <ul>
+                <li>Profil di <a href="#connections">Koneksi DB &amp; Redis</a> menyimpan host dan kredensial secara lokal. Password tidak pernah dikirim balik ke browser; bisa juga diambil dari environment variable.</li>
+                <li>Di scenario cukup tulis <code>connection: nama_profil</code>.</li>
+                <li><a href="#checks">Cek &amp; Query</a> menjalankan cek scenario sekarang, atau query/perintah baca sekali jalan. Hanya perintah baca yang diizinkan (SELECT untuk DB, whitelist perintah Redis).</li>
+                <li>Bila scenario merujuk profil (mis. <code>redis_ticket</code>, <code>db_ticket</code>) yang belum dibuat, halaman Uji Beban, Form Scenario, dan Cek &amp; Query menampilkan peringatan sebelum run. Klik <b>Buat sekarang</b> untuk membuka form koneksi dengan nama dan tipe sudah terisi.</li>
+              </ul>
+            </div></div>
+
+            <div class="card" id="g-scale"><div class="card-body">
+              <h5>Beban besar &amp; mesin penguji</h5>
+              <ul>
+                <li>Scenario dan uji cepat memakai <b>FastHttpUser</b>: sekitar 2x lebih hemat CPU daripada client standar, jadi satu core sanggup mengirim lebih banyak request.</li>
+                <li><b>Proses CPU penguji</b> (langkah 2 Uji Beban) membagi user ke beberapa proses agar memakai lebih dari satu core. <b>Otomatis</b> = 1 proses per 100 user, maksimal jumlah core. Tidak tersedia di Windows.</li>
+                <li>Pada multi-proses, <code>{{seq}}</code>, urutan data payload, giliran akun login, dan pembagian proxy tetap unik antar proses; hitungan kuota dan login digabung.</li>
+                <li>Cara menilai: lihat tab <b>Mesin Penguji</b>. CPU penguji penuh berarti tambah proses. CPU penguji longgar tetapi latensi naik berarti batasnya ada di server yang diuji.</li>
+              </ul>
+              <div class="guide-tip">Header hasil run menampilkan jumlah proses yang dipakai, mis. "250 user · spawn 100/dtk · 3 proses".</div>
+            </div></div>
+
+            <div class="card" id="g-read"><div class="card-body">
+              <h5>Membaca hasil</h5>
+              <table class="table table-sm guide-table"><tbody>
+                <tr><th>Kesimpulan</th><td><b>Lolos</b>, <b>Perlu ditinjau</b>, atau <b>Tidak lolos</b>, beserta alasannya: SLO terlampaui, cek DB/Redis gagal, exit code skrip, atau key Watch di bawah batas.</td></tr>
+                <tr><th>Statistik</th><td>Satu kartu per endpoint (rute direct/proxy dipisah pada mode campuran) dan kartu total di atas bila endpoint lebih dari satu: jumlah request, gagal, throttle, RPS, waktu respons, ukuran. <b>RPS rata-rata</b> dan <b>Gagal/s rata-rata</b> dihitung atas seluruh run, sama dengan kolom Requests/s di CSV dan ringkasan Locust; <b>RPS akhir</b> adalah rata-rata ~10 detik terakhir (current_rps Locust). Angka request, gagal, avg, min, max, median, p90, p95, p99, p99.9, dan ukuran diambil langsung dari statistik Locust (sama dengan kolom 50%, 90%, 95%, 99%, 99.9% di CSV). p99.9 baru bermakna bila request ribuan; dengan sedikit request nilainya mendekati Maks.</td></tr>
+                <tr><th>Median / p95 / p99</th><td>50%, 95%, 99% request selesai di bawah angka ini (ms). p95 lebih jujur daripada rata-rata.</td></tr>
+                <tr><th>Gagal</th><td>Error jaringan, timeout, atau respons tidak sesuai ekspektasi. Respons throttle tidak termasuk.</td></tr>
+                <tr><th>Grafik</th><td>RPS, latensi, dan user dari waktu ke waktu. Latensi naik saat user naik berarti mendekati kapasitas. Bagian <b>Per endpoint</b> menampilkan Req/s, p95, atau Gagal/s tiap endpoint, digabung dalam satu grafik atau satu endpoint saja.</td></tr>
+                <tr><th>Verifikasi</th><td>SLO global, SLO per endpoint, dan hasil cek DB/Redis sebelum/sesudah run.</td></tr>
+                <tr><th>Query DB</th><td>Hasil query DB di awal dan di akhir run (<code>watch_db</code>): nilai awal, akhir, selisih, dan baris hasil keduanya per query.</td></tr>
+                <tr><th>Tahap &amp; Kuota</th><td>Laporan per tahap pola beban dan jumlah ditolak quota.</td></tr>
+                <tr><th>Mesin Penguji</th><td>CPU/RAM komputer ini. Bila CPU di atas 85%, angka latensi mungkin mencerminkan penguji yang kewalahan, bukan server. Naikkan <b>Proses CPU penguji</b> di langkah 2 (Otomatis = 1 proses per 100 user) agar beban dibagi ke beberapa core.</td></tr>
+                <tr><th>Unduh</th><td>CSV Locust dan laporan HTML/Markdown/JSON untuk dibagikan.</td></tr>
+              </tbody></table>
+            </div></div>
+
+            <div class="card" id="g-cli"><div class="card-body">
+              <h5>CLI &amp; CI</h5>
+              <pre class="result">env/bin/python -m stresstest run scenarios/demo.yaml -u 20 -r 5 -t 1m --report hasil.html</pre>
+              <p>Opsi lain: <code>-p 4</code> jumlah proses (default otomatis), <code>--proxy-mode none|proxy|mixed</code>, <code>--no-checks</code> lewati cek DB/Redis.</p>
+              <p class="mb-0">Exit code 1 bila cek DB/Redis gagal atau Watch Redis menandai key, sehingga bisa dipakai di pipeline CI.</p>
+            </div></div>
+
+            <div class="card" id="g-trouble"><div class="card-body">
+              <h5>Masalah umum</h5>
+              <table class="table table-sm guide-table"><thead><tr><th>Gejala</th><th>Penyebab &amp; solusi</th></tr></thead><tbody>
+                <tr><td><code>No module named 'uvicorn'</code></td><td>Python sistem yang terpakai. Jalankan dengan <code>env/bin/python -m stresstest serve</code> atau aktifkan venv dulu.</td></tr>
+                <tr><td><code>Extra inputs are not permitted</code> untuk field baru</td><td>Server masih menjalankan kode lama. Restart server.</td></tr>
+                <tr><td><code>NameResolutionError</code></td><td>Host target tidak dikenal DNS dari komputer ini. Pakai rute proxy (Ikuti scenario / Semua lewat proxy), sambungkan VPN, atau periksa nama host.</td></tr>
+                <tr><td>Semua order langsung ditolak quota</td><td>Quota di Redis sudah habis dari run sebelumnya. Reset key quota.</td></tr>
+                <tr><td>Watch: "Tidak ada key yang cocok"</td><td>Pola atau tanggal salah, atau koneksi ke database Redis yang berbeda (nomor DB). Coba key persis dan Tes key.</td></tr>
+                <tr><td>Watch: daftar key terpotong</td><td>Pola terlalu luas. Persempit pola atau naikkan Maks key (maks 200).</td></tr>
+                <tr><td>Latensi tinggi tapi server santai</td><td>Lihat tab Mesin Penguji; komputer penguji mungkin kewalahan. Naikkan Proses CPU penguji. Bila semua core sudah penuh, pakai Locust terdistribusi di beberapa mesin.</td></tr>
+                <tr><td>Error TLS/proxy/header yang tidak muncul saat dicoba di browser atau cURL</td><td>Coba HTTP client <code>standard</code> di Scenario (Target &amp; Global) untuk memastikan masalahnya dari client fast.</td></tr>
+                <tr><td>Ringkasan locustfile tidak sesuai total request</td><td>Run memakai lebih dari 1 proses; hitungan di variabel modul hanya dari satu proses. Jalankan dengan 1 proses.</td></tr>
+                <tr><td>Proses CPU penguji: "Info mesin tidak tersedia"</td><td>Server console masih kode lama. Restart server.</td></tr>
+                <tr><td>UI meminta token</td><td>Server dijalankan dengan <code>STRESS_API_TOKEN</code>. Isi token di kanan atas.</td></tr>
+              </tbody></table>
+            </div></div>
+
+            <div class="card" id="g-safe"><div class="card-body">
+              <h5>Keamanan</h5>
+              <ul class="mb-0">
+                <li>Hanya uji sistem milik sendiri atau yang sudah diizinkan. Uji beban ke produksi harus dijadwalkan dan dikoordinasikan.</li>
+                <li>Simpan password dan token di profil koneksi atau <code>${ENV}</code>, bukan di file scenario. Folder <code>data/</code> jangan di-commit.</li>
+                <li>Server hanya listen di <code>127.0.0.1</code>. Bila dibuka ke jaringan, set <code>STRESS_API_TOKEN</code>.</li>
+                <li>Untuk cek database produksi, tetap gunakan user database read-only.</li>
+              </ul>
+            </div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ KONEKSI ============ -->
+      <section id="page-conns" hidden>
+        <div class="row g-4">
+          <div class="col-xl-7">
+            <div class="card"><div class="card-header d-flex justify-content-between align-items-center"><h5 class="card-title mb-0">Koneksi Tersimpan</h5>
+                <button class="btn btn-primary btn-sm" id="connNew"><i class="ti ti-plus me-1"></i>Koneksi baru</button></div>
+              <div class="card-body pt-0"><div class="conn-list" id="connRows"></div></div></div>
+            <div class="text-muted small mt-3">Password disimpan lokal di <code>data/connections.json</code> (izin 600) dan tidak pernah dikirim balik ke browser.
+              Untuk tidak menyimpannya sama sekali, isi <b>Env password</b> dengan nama environment variable.</div>
+          </div>
+          <div class="col-xl-5"><div class="card"><div class="card-header"><h5 class="card-title mb-0" id="connFormTitle">Koneksi baru</h5></div>
+              <div class="card-body" id="connForm"></div></div></div>
+        </div>
+      </section>
+
+      <!-- ============ SCENARIO ============ -->
+      <section id="page-scenario" hidden>
+        <div class="row g-4">
+          <div class="col-xl-8">
+            <div class="card"><div class="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
+                <h5 class="card-title mb-0">Editor Scenario (YAML / JSON)</h5>
+                <div class="d-flex gap-2">
+                  <select id="savedList" class="form-select form-select-sm" style="width:180px"><option value="">Scenario tersimpan…</option></select>
+                  <button class="btn btn-sm btn-label-secondary" id="exampleBtn">Contoh</button>
+                </div></div>
+              <div class="card-body pt-0">
+                <textarea id="editor" class="form-control code-editor" spellcheck="false" rows="28"></textarea>
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                  <button class="btn btn-primary" id="validateBtn"><i class="ti ti-check me-1"></i>Validasi</button>
+                  <div class="input-group" style="width:260px"><input id="saveName" class="form-control" placeholder="nama-file"><button class="btn btn-label-primary" id="saveBtn">Simpan</button></div>
+                </div></div></div>
+          </div>
+          <div class="col-xl-4">
+            <div class="card"><div class="card-header"><h5 class="card-title mb-0">Ringkasan</h5></div>
+              <div class="card-body" id="summary"><span class="text-muted">Klik Validasi untuk melihat endpoint, jumlah kombinasi payload, proxy, dan cek DB/Redis.</span></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ CEK DB & REDIS ============ -->
+      <section id="page-checks" hidden>
+        <div class="row g-4">
+          <div class="col-12">
+            <div class="card"><div class="card-header d-flex justify-content-between align-items-center">
+                <div><h5 class="card-title mb-0">Cek dari Scenario</h5><div class="small text-muted" id="checkScn"></div></div>
+                <button class="btn btn-primary btn-sm" id="runChecksBtn"><i class="ti ti-refresh me-1"></i>Jalankan sekarang</button></div>
+              <div class="px-4" id="checkConnWarn"></div>
+              <div class="table-responsive"><table class="table mb-0"><thead><tr><th>Nama</th><th>Tipe</th><th>Nilai</th><th>Waktu</th><th>Status</th></tr></thead>
+                <tbody id="checkRows"><tr><td colspan="5" class="text-center text-muted py-4">Belum dijalankan.</td></tr></tbody></table></div></div>
+          </div>
+          <div class="col-lg-6">
+            <div class="card h-100"><div class="card-header"><h5 class="card-title mb-0"><i class="ti ti-database me-2 text-primary"></i>Query Database (read-only)</h5></div>
+              <div class="card-body">
+                <label class="form-label">Koneksi</label><select id="dbConn" class="form-select mb-2"></select>
+                <input id="dbUrl" class="form-control mb-3" placeholder="atau URL manual: postgresql+psycopg2://user:${DB_PASS}@host/db">
+                <label class="form-label">Query</label><textarea id="dbQuery" class="form-control code-editor mb-3" rows="4">SELECT COUNT(*) FROM orders</textarea>
+                <button class="btn btn-primary" id="dbBtn">Jalankan</button>
+                <pre class="result mt-3" id="dbOut" hidden></pre></div></div>
+          </div>
+          <div class="col-lg-6">
+            <div class="card h-100"><div class="card-header"><h5 class="card-title mb-0"><i class="ti ti-server-2 me-2 text-danger"></i>Perintah Redis (baca saja)</h5></div>
+              <div class="card-body">
+                <label class="form-label">Koneksi</label><select id="rdConn" class="form-select mb-2"></select>
+                <input id="rdUrl" class="form-control mb-3" placeholder="atau URL manual: redis://127.0.0.1:6379/0">
+                <label class="form-label">Perintah</label><input id="rdCmd" class="form-control code-editor mb-3" value="GET orders:count">
+                <button class="btn btn-primary" id="rdBtn">Jalankan</button>
+                <pre class="result mt-3" id="rdOut" hidden></pre></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ RIWAYAT ============ -->
+      <section id="page-history" hidden>
+        <div class="card"><div class="card-header d-flex flex-wrap align-items-center gap-2"><h5 class="card-title mb-0">Riwayat Run</h5>
+            <span class="small text-muted" id="histCount"></span>
+            <button type="button" class="btn btn-sm btn-label-danger ms-auto" id="histDelSel" disabled><i class="ti ti-trash me-1" aria-hidden="true"></i>Hapus terpilih</button></div>
+          <div class="table-responsive"><table class="table table-hover mb-0 hist-table">
+            <thead><tr><th class="hist-check"><input class="form-check-input" type="checkbox" id="histAll" aria-label="Pilih semua run"></th><th>Waktu</th><th>Scenario</th><th>Status</th><th>Users</th><th>Proxy</th><th class="text-end">Req</th><th class="text-end">Gagal</th><th class="text-end">p95</th><th></th></tr></thead>
+            <tbody id="histRows"></tbody></table></div>
+          <div class="form-text px-4 pb-3">Menghapus run menghapus folder <code>runs/&lt;id&gt;</code> beserta CSV, log, dan laporannya. Run yang sedang berjalan tidak bisa dihapus.</div></div>
+      </section>
+    </main>
+  </div>
+</div>
+<div class="toast-container position-fixed bottom-0 end-0 p-3"><div id="toast" class="toast align-items-center border-0" role="alert"><div class="d-flex"><div class="toast-body" id="toastBody"></div><button class="btn-close me-2 m-auto" data-bs-dismiss="toast"></button></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="/static/app.js?v=18"></script>
+<script src="/static/watch.js?v=18"></script>
+<script src="/static/livewatch.js?v=18"></script>
+<script src="/static/connections.js?v=18"></script>
+<script src="/static/builder.js?v=18"></script>
+</body>
+</html>
