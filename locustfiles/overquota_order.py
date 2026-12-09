@@ -6,13 +6,13 @@ locustfile_backup_20261204.py. Skenario di file ini dipetakan ke ID pada sheet
 "Skenario Test" di TEST_SCRIPT_OVERQUOTA.xlsx.
 
 Endpoint yang diuji (tidak memanggil B2C):
-  - pwa    : POST /order/stresstest          (StresstestController@storeStresstest)
+  - pwa    : POST /order/stresstest
              tetap membuat transaksi ke DetikPayment (detikpayment=true) dengan
              expired_time singkat lewat expired_minutes (default 3, rentang 2-60).
              Satu-satunya endpoint stresstest yang menjalankan promo KTP, limit
              order per user (product.limit/time_limit) dan limit booking pending.
-  - sukha  : POST /order/client/stresstest   (OrderChannelController@stresstest, channel=sukha)
-  - msmile : POST /order/client/stresstest   (OrderChannelController@stresstest, channel=msmile)
+  - sukha  : POST /order/client/stresstest
+  - msmile : POST /order/client/stresstest
              sukha/msmile memakai VA dummy dan TIDAK menjalankan limit apa pun.
 
 Semua request mengirim transaction_type=redis. Tanpa field ini API TIDAK memotong
@@ -144,10 +144,10 @@ from locust.exception import StopUser
 # ---------------------------------------------------------------------------
 # KONFIGURASI - sesuaikan dengan data staging
 # ---------------------------------------------------------------------------
-HOST = os.getenv("LOCUST_HOST", "https://api-tebekasi.detik.com")
+HOST = os.getenv("LOCUST_HOST", "https://api-staging.example.com")
 
 # Kosongkan env PROXY_URL ("") untuk menonaktifkan proxy
-PROXY_URL = os.getenv("PROXY_URL", "http://203.190.243.181:3128")
+PROXY_URL = os.getenv("PROXY_URL", "http://proxy.example.com:3128")
 PROXIES = {"http": PROXY_URL, "https": PROXY_URL} if PROXY_URL else {}
 
 MAX_USERS = 50
@@ -170,24 +170,24 @@ CHANNEL_CONFIG = {
     "pwa": {
         "endpoint": "/order/stresstest",
         "site": "bekasi",
-        "ticket_id": 1612,
+        "ticket_id": 1001,
     },
     "sukha": {
         "endpoint": "/order/client/stresstest",
         "site": "bekasi",
-        "ticket_id": 1613,
+        "ticket_id": 1002,
     },
     "msmile": {
         "endpoint": "/order/client/stresstest",
         "site": "bekasi",
-        "ticket_id": 1614,
+        "ticket_id": 1003,
     },
 }
 if os.getenv("TICKET_ID") and CHANNEL in CHANNEL_CONFIG:
     CHANNEL_CONFIG[CHANNEL]["ticket_id"] = int(os.getenv("TICKET_ID"))
 
 # dc_id dibutuhkan jika produk alloprime / lokal Bali; kosongkan jika tidak perlu
-DC_ID = "7006916"
+DC_ID = os.getenv("DC_ID", "")
 
 # Tag yang hanya bisa diuji di pwa: endpoint client stresstest tidak punya cek NIK/limit
 TAG_KHUSUS_PWA = {"promo_ktp_valid", "promo_ktp_invalid", "limit_user", "limit_booking"}

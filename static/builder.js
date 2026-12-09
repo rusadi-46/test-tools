@@ -274,7 +274,7 @@ function checkCard(c, i) {
         + (c.connection ? "" : `<input class="form-control mono mt-1" data-p="${P}.url" data-t="str" value="${attr(c.url)}" placeholder="${c.type === "db" ? "postgresql+psycopg2://user:${DB_PASS}@host/db" : "redis://${REDIS_HOST}:6379/0"}">`), "col-md-6", "Atur profil di menu Koneksi DB &amp; Redis")}
       <div class="col-md-1 text-end pt-4"><button class="btn btn-label-danger btn-sm" data-act="del-check" data-i="${i}"><i class="ti ti-trash"></i></button></div>
       ${c.type === "db" ? field("Query (SELECT saja)", area(`${P}.query`, c.query, 2, "SELECT COUNT(*) FROM orders WHERE ticket_id = :ticket_id", "str"), "col-md-8")
-        + field("Parameter (JSON)", area(`${P}.params`, c.params, 2, '{"ticket_id": 1612}', "json"), "col-md-4", "Isi untuk <code>:nama</code> di query")
+        + field("Parameter (JSON)", area(`${P}.params`, c.params, 2, '{"ticket_id": 1001}', "json"), "col-md-4", "Isi untuk <code>:nama</code> di query")
         : field("Perintah Redis (baca saja)", inp(`${P}.command`, c.command, { ph: "GET orders:count", cls: "mono" }), "col-md-8") + field("Ambil field", inp(`${P}.field`, c.field, { ph: "opsional, mis. used_memory" }), "col-md-4", "Untuk hasil dict seperti INFO")}
       <div class="col-12">${sw(`${P}.hasExpect`, c.hasExpect, "Evaluasi otomatis (expect)")}</div>${ex}
     </div></div></div>`;

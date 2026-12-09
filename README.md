@@ -66,7 +66,7 @@ Pantau key Redis selama run, misalnya sisa quota. Bagian `watch:` di scenario (a
 watch:
   connection: redis_ticket                       # atau url: redis://...
   keys: ["${QUOTA_KEY}"]                         # key persis; boleh {{today}} / {{today_compact}} / ${ENV}
-  pattern: "*_product_quota_{{today_compact}}_1612_*"   # opsional, SCAN berbatas
+  pattern: "*_product_quota_{{today_compact}}_1001_*"   # opsional, SCAN berbatas
   interval: 1          # detik, minimal 1
   max_keys: 50         # maks 200
   rescan_seconds: 60   # 0 = pola di-scan sekali di awal
@@ -87,7 +87,7 @@ watch_db:
   queries:                         # maks 10
     - name: order_tercatat_hari_ini
       query: SELECT COUNT(*) AS jumlah_order, COALESCE(SUM(qty), 0) AS total_qty FROM order_ticket WHERE ticket_id = :ticket_id AND created_at >= CURRENT_DATE
-      params: {ticket_id: 1612}
+      params: {ticket_id: 1001}
 ```
 
 Angka di kolom pertama baris pertama dipakai untuk selisih. Aturan read-only sama dengan cek DB (satu statement SELECT/WITH/SHOW/EXPLAIN, transaksi read-only, rollback); koneksi ditutup setelah dipakai. Query yang error tidak menghentikan run. Untuk lulus/gagal otomatis (mis. selisih harus sama dengan order sukses) pakai `checks` tipe `db` dengan `expect`. Semua `scenarios/overquota_*.yaml` sudah berisi blok ini dengan nama tabel/kolom contoh: sesuaikan dengan skema DB tiket.

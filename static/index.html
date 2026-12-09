@@ -137,11 +137,11 @@
                       <div class="col-8"><label class="form-label" for="qBody">Body</label></div>
                       <div class="col-4"><select id="qBodyType" class="form-select form-select-sm" data-q="body_type" aria-label="Tipe body"><option value="json">json</option><option value="form">form</option><option value="raw">raw</option></select></div>
                     </div>
-                    <textarea id="qBody" class="form-control mono" rows="4" spellcheck="false" data-q="body" placeholder='{"ticket_id": 1612, "phone": "8{{rand_int:1000000000:9999999999}}"}'></textarea>
+                    <textarea id="qBody" class="form-control mono" rows="4" spellcheck="false" data-q="body" placeholder='{"ticket_id": 1001, "phone": "8{{rand_int:1000000000:9999999999}}"}'></textarea>
                     <div class="form-text">Boleh <code>{{rand_int:1:100}}</code>, <code>{{uuid}}</code>, <code>{{today}}</code>, dan <code>${ENV}</code> untuk token agar tidak tersimpan di folder run.</div>
                     <div class="row g-2 mt-2">
                       <div class="col-12"><label class="form-label" for="qProxy">Proxy (opsional)</label>
-                        <input id="qProxy" class="form-control mono" data-q="proxy" placeholder="mis. http://203.190.243.181:3128" autocomplete="off"></div>
+                        <input id="qProxy" class="form-control mono" data-q="proxy" placeholder="mis. http://proxy.example.com:3128" autocomplete="off"></div>
                       <div class="col-6"><label class="form-label" for="qP95">SLO p95 (ms)</label><input id="qP95" type="number" class="form-control" data-q="p95" placeholder="mis. 500"></div>
                       <div class="col-6"><label class="form-label" for="qFail">SLO gagal (%)</label><input id="qFail" type="number" step="0.1" class="form-control" data-q="fail" placeholder="mis. 1"></div>
                       <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="qTls" data-q="tls" checked><label class="form-check-label" for="qTls">Verifikasi TLS</label></div></div>
@@ -490,7 +490,7 @@
               <ul>
                 <li><b>Selama run</b>: atur di bagian Watch Redis pada Scenario, atau di langkah 3 untuk Locustfile kustom. Hasil ada di tab <b>Watch Redis</b>.</li>
                 <li><b>Mandiri</b>: menu <a href="#watch">Watch Redis</a>, tanpa uji beban. Berhenti otomatis sesuai waktu yang dipilih.</li>
-                <li>Isi <b>key persis</b> (satu per baris) atau <b>pola</b> seperti <code>*_product_quota_{{today_compact}}_1612_*</code>. Key persis lebih ringan daripada pola.</li>
+                <li>Isi <b>key persis</b> (satu per baris) atau <b>pola</b> seperti <code>*_product_quota_{{today_compact}}_1001_*</code>. Key persis lebih ringan daripada pola.</li>
                 <li>Klik <b>Tes key</b> dulu untuk memastikan key ditemukan.</li>
                 <li><b>Tandai jika &lt;</b> (default 0): key yang pernah di bawah nilai ini ditandai merah dan membuat run Tidak lolos.</li>
               </ul>

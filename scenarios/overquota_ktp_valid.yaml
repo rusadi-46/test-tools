@@ -4,7 +4,7 @@
 # overquota_order.py, tag promo_ktp_valid, env TICKET_ID dan NIK_PREFIX_VALID.
 #
 # SEBELUM RUN (staging/development saja):
-#   1. GANTI ticket_id 1612 di body dan di watch.pattern dengan tiket promo KTP
+#   1. GANTI ticket_id 1001 di body dan di watch.pattern dengan tiket promo KTP
 #      (product.promo_ktp=true, product.limit terisi; validasi NIK ada di dalam blok limit).
 #   2. Set env sebelum menjalankan server console, contoh:
 #        export NIK_PREFIX_VALID=3275     # awalan 4 digit (kota) yang terdaftar di product_regional
@@ -14,7 +14,7 @@
 #   3. Profil koneksi Redis bernama "redis_ticket" di menu Koneksi DB & Redis.
 #   Locustfile asli: 50 user, spawn 10/dtk, 2 menit. Maksimal 50 user.
 name: overquota_ktp_valid
-host: https://api-tebekasi.detik.com
+host: https://api-staging.example.com
 wait_min: 0.1
 wait_max: 0.5
 headers:
@@ -22,7 +22,7 @@ headers:
 proxy:
   mode: proxy                  # ganti "none" (atau pilih di halaman Uji Beban) untuk tanpa proxy
   urls:
-    - http://203.190.243.181:3128
+    - http://proxy.example.com:3128
 
 endpoints:
   - name: promo_ktp_valid
@@ -40,12 +40,12 @@ endpoints:
         phone: "8{{rand_int:1000000000:9999999999}}"   # no HP acak per request: limit per user tidak ikut menolak
         nationality: local
         transaction_type: redis      # tanpa ini API tidak memotong quota
-        dc_id: "7006916"
+        dc_id: "1000001"
         detikpayment: "true"
         expired_minutes: 1
         nik: "${NIK_PREFIX_VALID}{{rand_int:100000000000:999999999999}}"
         tickets:
-          - {ticket_id: 1612, qty: 1}
+          - {ticket_id: 1001, qty: 1}
     # API selalu HTTP 200; hasil bisnis ada di field "status" body.
     # Ditolak invalid_nik (status 401) = NIK valid ditolak = GAGAL, sama seperti locustfile.
     expect_status: [200]
@@ -70,7 +70,7 @@ checks:
 
 watch:
   connection: redis_ticket
-  pattern: "*_product_quota_{{today_compact}}_1612_*"     # GANTI 1612 dengan tiket promo KTP
+  pattern: "*_product_quota_{{today_compact}}_1001_*"     # GANTI 1001 dengan tiket promo KTP
   interval: 1
   rescan_seconds: 0
   alert_below: 0
@@ -86,9 +86,9 @@ watch_db:
       query: >-
         SELECT COUNT(*) AS jumlah_order, COALESCE(SUM(qty), 0) AS total_qty
         FROM order_ticket WHERE ticket_id = :ticket_id AND created_at >= CURRENT_DATE
-      params: {ticket_id: 1612}
+      params: {ticket_id: 1001}
     - name: order_per_status
       query: >-
         SELECT status, COUNT(*) AS jumlah FROM order_ticket
         WHERE ticket_id = :ticket_id AND created_at >= CURRENT_DATE GROUP BY status
-      params: {ticket_id: 1612}
+      params: {ticket_id: 1001}

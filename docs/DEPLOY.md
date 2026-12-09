@@ -113,7 +113,7 @@ STRESS_API_TOKEN=ganti-dengan-token-acak-panjang
 STRESS_DATA_DIR=/opt/testforge/data
 
 # env yang dirujuk scenario lewat ${NAMA}, contoh untuk scenario overquota:
-# QUOTA_KEY=prefix_product_quota_20261208_1612_pwa
+# QUOTA_KEY=prefix_product_quota_20261208_1001_pwa
 # NIK_PREFIX_VALID=3275
 # password DB bila profil koneksi memakai "Env password":
 # DB_TICKET_PASSWORD=...

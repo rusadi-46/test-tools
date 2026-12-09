@@ -52,7 +52,7 @@
           <input class="form-control form-control-sm mono" data-w="pattern" value="${esc(state.pattern)}" placeholder="*_product_quota_{{today_compact}}_*">
           <div class="form-text">Di-scan berbatas di awal lalu tiap interval scan ulang. Lebih ringan: tulis key persis.</div></div>
         <div class="col-12"><label class="form-label small mb-0">Key persis (satu per baris)</label>
-          <textarea class="form-control form-control-sm mono" rows="3" data-w="keys" spellcheck="false" placeholder="prefix_product_quota_{{today_compact}}_1612_pwa&#10;\${QUOTA_KEY}">${esc(state.keys)}</textarea>
+          <textarea class="form-control form-control-sm mono" rows="3" data-w="keys" spellcheck="false" placeholder="prefix_product_quota_{{today_compact}}_1001_pwa&#10;\${QUOTA_KEY}">${esc(state.keys)}</textarea>
           <div class="form-text">Boleh <code>{{today}}</code>, <code>{{today_compact}}</code> (YYYYMMDD), dan <code>\${ENV}</code>.</div></div>
         ${f("interval", "Interval (dtk)", "1", "Min 1")}${f("max_keys", "Maks key", "50", "Maks 200")}
         ${f("rescan_seconds", "Scan ulang (dtk)", "60", "0 = sekali")}${f("alert_below", "Tandai jika &lt;", "0", "Kosong = mati")}
@@ -112,7 +112,7 @@
             <div class="flex-grow-1"><label class="form-label small mb-0">Nama query ${i + 1}</label>
               <input class="form-control form-control-sm" data-dq="name" data-i="${i}" value="${esc(q.name)}" placeholder="order_sukses"></div>
             <button type="button" class="btn btn-sm btn-label-danger" data-dact="del" data-i="${i}" aria-label="Hapus query ${i + 1}"><i class="ti ti-trash" aria-hidden="true"></i></button></div>
-          <textarea class="form-control form-control-sm mono" rows="3" data-dq="query" data-i="${i}" spellcheck="false" placeholder="SELECT COUNT(*) FROM ... WHERE ticket_id = 1612 AND created_at >= CURDATE()">${esc(q.query)}</textarea>
+          <textarea class="form-control form-control-sm mono" rows="3" data-dq="query" data-i="${i}" spellcheck="false" placeholder="SELECT COUNT(*) FROM ... WHERE ticket_id = 1001 AND created_at >= CURDATE()">${esc(q.query)}</textarea>
           ${q.params && Object.keys(q.params).length ? `<div class="form-text">Parameter: <code>${esc(JSON.stringify(q.params))}</code> (ubah lewat YAML)</div>` : ""}
           <div class="d-flex align-items-center gap-2 mt-1"><button type="button" class="btn btn-sm btn-label-primary" data-dact="test" data-i="${i}"><i class="ti ti-player-play me-1" aria-hidden="true"></i>Tes query</button>
             <span class="form-text m-0">Menjalankan sekali (read-only), tidak mengubah data.</span></div>
