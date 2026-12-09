@@ -433,6 +433,7 @@
                 <li><b>Login</b> sekali per user dengan akun bergiliran, token dipakai di semua request dan otomatis login ulang saat token kedaluwarsa (status 401).</li>
                 <li><b>HTTP client</b> (Target &amp; Global): <code>fast</code> (default, FastHttpUser, hemat CPU) atau <code>standard</code> (HttpUser/requests) bila target bermasalah dengan client fast.</li>
                 <li><b>Pola beban</b> (step, ramp, spike, custom) menggantikan jumlah user dan durasi di Uji Beban, dan menghasilkan laporan per tahap.</li>
+                <li><b>Form dan YAML</b>: Form membaca ulang YAML setiap kali dibuka dan menulis ulang YAML setiap ada isian yang diubah. Akibatnya <b>komentar YAML hilang</b> setelah edit lewat Form, dan nilai default tidak ditulis. Simpan versi berkomentar di <code>scenarios/</code> dan edit lewat tab YAML bila komentar perlu dipertahankan. <code>params</code> di Query DB awal &amp; akhir hanya bisa diubah lewat YAML.</li>
               </ul>
               <table class="table table-sm guide-table"><thead><tr><th>Preset</th><th>Beban</th><th>Gunanya</th></tr></thead><tbody>
                 <tr><td>Smoke</td><td>5 user · 1 menit</td><td>Memastikan request dan ekspektasi benar</td></tr>
