@@ -12,15 +12,28 @@ async function uatBlob(path) {
 }
 
 /* ---------- lightbox gambar: popup di halaman, layar penuh, atau tab baru ---------- */
-const lb = { el: null, url: null, opener: null, live: false };
+const lb = { el: null, url: null, opener: null, live: false, pl: null };
+const lvFrameCache = new Map();  // "execId/path" -> Promise<objectURL>; dilepas saat pindah execution
+function lvFrameUrl(path) {
+  const key = `${lv.ex.id}/${path}`;
+  if (!lvFrameCache.has(key)) lvFrameCache.set(key, uatBlob(`/executions/${lv.ex.id}/files/${path}`));
+  return lvFrameCache.get(key);
+}
+function lvFramesReset() { lvFrameCache.forEach((p) => p.then((u) => URL.revokeObjectURL(u)).catch(() => {})); lvFrameCache.clear(); }
+const lvFrames = () => { const out = []; lv.ex?.cases.forEach((c) => c.steps.forEach((s) => { if (s.frame) out.push({ c, s }); })); return out; };
 function lbClose() {
   if (!lb.el) return;
   if (document.fullscreenElement === lb.el) document.exitFullscreen().catch(() => {});
-  lb.el.remove(); URL.revokeObjectURL(lb.url); document.removeEventListener("keydown", lbKey, true);
+  if (lb.pl) { clearTimeout(lb.pl.timer); lb.pl = null; }
+  lb.el.remove(); if (lb.url) URL.revokeObjectURL(lb.url); document.removeEventListener("keydown", lbKey, true);
   document.body.classList.remove("lb-open");
   Object.assign(lb, { el: null, url: null, live: false }); lb.opener?.focus?.();
 }
 function lbKey(ev) {
+  if (lb.pl && !ev.target.closest?.("select,input[type=range]")) {
+    const k = { ArrowLeft: () => lbStep(-1), ArrowRight: () => lbStep(1), " ": () => lbToggle() }[ev.key];
+    if (k) { ev.preventDefault(); ev.stopPropagation(); k(); return; }
+  }
   if (ev.key !== "Escape") return;
   ev.stopPropagation();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});  // Esc pertama keluar dari layar penuh, berikutnya menutup
@@ -31,24 +44,89 @@ async function uatOpenImage(src, title, { live = false } = {}) {
   const blob = await (await fetch(src)).blob();
   if (lb.el) lbSet(blob); else lbOpen(blob, title, live);
 }
-function lbSet(blob) { URL.revokeObjectURL(lb.url); lb.url = URL.createObjectURL(blob); lb.el.querySelector("img").src = lb.url; lb.el.querySelector("[data-lb-tab]").href = lb.url; }
-function lbOpen(blob, title, live) {
-  lb.opener = document.activeElement; lb.url = URL.createObjectURL(blob); lb.live = live;
+function lbSet(blob) { if (lb.pl) return; URL.revokeObjectURL(lb.url); lb.url = URL.createObjectURL(blob); lb.el.querySelector("img").src = lb.url; lb.el.querySelector("[data-lb-tab]").href = lb.url; }
+function lbOpen(blob, title, live, player = false) {
+  lb.opener = document.activeElement; lb.url = blob ? URL.createObjectURL(blob) : null; lb.live = live;
   const el = lb.el = document.createElement("div");
   el.className = "uat-lightbox"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", title || "Gambar");
   el.innerHTML = `<div class="lb-bar"><span class="lb-title text-truncate">${esc(title || "Gambar")}${live ? ' <span class="badge bg-danger ms-1">live</span>' : ""}</span>
-    <a class="btn btn-sm btn-dark" data-lb-tab href="${lb.url}" target="_blank" rel="noopener"><i class="ti ti-external-link me-1" aria-hidden="true"></i><span class="d-none d-sm-inline">Tab baru</span></a>
+    ${player ? "" : `<a class="btn btn-sm btn-dark" data-lb-tab href="${lb.url}" target="_blank" rel="noopener"><i class="ti ti-external-link me-1" aria-hidden="true"></i><span class="d-none d-sm-inline">Tab baru</span></a>`}
     <button class="btn btn-sm btn-dark" type="button" data-lb-full aria-label="Layar penuh"><i class="ti ti-maximize" aria-hidden="true"></i></button>
     <button class="btn btn-sm btn-dark" type="button" data-lb-close aria-label="Tutup"><i class="ti ti-x" aria-hidden="true"></i></button></div>
-    <div class="lb-stage"><img alt="${esc(title || "Gambar")}" src="${lb.url}" tabindex="0"></div>`;
+    <div class="lb-stage"><img alt="${esc(title || "Gambar")}" ${lb.url ? `src="${lb.url}"` : ""} tabindex="0"></div>
+    ${player ? `<div class="lb-player"><div class="lb-cap" aria-live="polite"></div><div class="lb-ctl">
+      <button class="btn btn-sm btn-dark" type="button" data-lb-prev aria-label="Step sebelumnya"><i class="ti ti-player-skip-back" aria-hidden="true"></i></button>
+      <button class="btn btn-sm btn-dark" type="button" data-lb-play aria-label="Putar"><i class="ti ti-player-play" aria-hidden="true"></i></button>
+      <button class="btn btn-sm btn-dark" type="button" data-lb-next aria-label="Step berikutnya"><i class="ti ti-player-skip-forward" aria-hidden="true"></i></button>
+      <input type="range" class="form-range lb-seek" data-lb-seek min="0" max="0" value="0" aria-label="Posisi frame"><span class="lb-count" data-lb-count>0/0</span>
+      <select class="form-select form-select-sm lb-speed" data-lb-speed aria-label="Kecepatan"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div></div>` : ""}`;
   el.addEventListener("click", (ev) => {
     if (ev.target.closest("[data-lb-close]") || ev.target.classList.contains("lb-stage")) lbClose();
     else if (ev.target.closest("[data-lb-full]")) (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()).catch(() => toast("Browser menolak layar penuh", "warning"));
+    else if (ev.target.closest("[data-lb-play]")) lbToggle();
+    else if (ev.target.closest("[data-lb-prev]")) lbStep(-1);
+    else if (ev.target.closest("[data-lb-next]")) lbStep(1);
     else if (ev.target.tagName === "IMG") ev.target.classList.toggle("is-actual");  // klik gambar: pas layar <-> ukuran asli
   });
+  el.addEventListener("input", (ev) => { if (ev.target.matches("[data-lb-seek]")) { lbToggle(false); lbShow(+ev.target.value); } });
+  el.addEventListener("change", (ev) => { if (ev.target.matches("[data-lb-speed]") && lb.pl) lb.pl.speed = +ev.target.value; });
   document.body.append(el); document.body.classList.add("lb-open"); document.addEventListener("keydown", lbKey, true);
   el.querySelector("[data-lb-close]").focus();
 }
+/* ---------- pemutar frame: rangkaian frame tiap step diputar seperti video, sinkron dengan daftar step ---------- */
+function lbToggle(on) {
+  const pl = lb.pl; if (!pl) return;
+  pl.playing = on ?? !pl.playing; clearTimeout(pl.timer);
+  lb.el.querySelector("[data-lb-play]").innerHTML = `<i class="ti ti-player-${pl.playing ? "pause" : "play"}" aria-hidden="true"></i>`;
+  lb.el.querySelector("[data-lb-play]").setAttribute("aria-label", pl.playing ? "Jeda" : "Putar");
+  if (pl.playing) lbTick();
+}
+function lbTick() {
+  const pl = lb.pl; if (!pl?.playing) return;
+  const f = lvFrames(), cur = f[pl.i];
+  const wait = Math.min(2500, Math.max(600, cur?.s.durMs || 800)) / pl.speed;  // jeda mengikuti durasi step sungguhan
+  pl.timer = setTimeout(() => {
+    if (!lb.pl) return;
+    if (pl.i < lvFrames().length - 1) { lbShow(pl.i + 1); lbTick(); }
+    else if (!lb.live) lbToggle(false);  // run selesai: berhenti di frame akhir; saat live tunggu frame baru
+    else lbTick();
+  }, wait);
+}
+function lbStep(d) { const n = lvFrames().length; if (n) { lbToggle(false); lbShow(Math.min(n - 1, Math.max(0, lb.pl.i + d))); } }
+async function lbShow(i) {
+  const pl = lb.pl, f = lvFrames(); if (!pl || !f[i]) return;
+  pl.i = i; const { c, s } = f[i], tok = ++pl.tok;
+  const img = lb.el.querySelector(".lb-stage img");
+  lb.el.querySelector("[data-lb-seek]").max = f.length - 1; lb.el.querySelector("[data-lb-seek]").value = i;
+  lb.el.querySelector("[data-lb-count]").textContent = `${i + 1}/${f.length}`;
+  lb.el.querySelector(".lb-cap").innerHTML = `<b>${esc(c.code)}</b> · ${s.order}. ${esc(s.action)}${s.target ? ` <span class="mono">${esc(s.target)}</span>` : ""}${s.value ? ` = ${esc(s.value)}` : ""} <span class="badge bg-${LV_STATUS[s.status][0]}">${s.status}</span>${s.pageUrl ? `<div class="lb-url mono">${esc(s.pageUrl)}${s.title ? " · " + esc(s.title) : ""}</div>` : ""}${s.error ? `<div class="text-danger">${esc(s.error)}</div>` : ""}`;
+  try {
+    const url = await lvFrameUrl(s.frame);
+    if (tok === pl.tok && lb.pl) img.src = url;  // abaikan jawaban lambat dari frame yang sudah dilewati
+    const nxt = f[i + 1]; if (nxt) lvFrameUrl(nxt.s.frame).catch(() => {});  // muat frame berikutnya lebih dulu agar mulus
+  } catch { /* frame hilang: biarkan frame sebelumnya */ }
+  lvSelect(c.id, s.id);
+}
+function lvSelect(caseId, stepId) {  // daftar case/step ikut ke frame yang diputar
+  if (lv.sel !== caseId) { lv.sel = caseId; lv.follow = false; lvRender(); }
+  $("lvSteps").querySelectorAll(".lv-step.is-frame").forEach((e) => e.classList.remove("is-frame"));
+  const el = $("lvSteps").querySelector(`[data-lv-step="${stepId}"]`); el?.classList.add("is-frame"); lvScrollInside($("lvSteps"), el);
+}
+function lbSync() {  // dipanggil tiap render: frame baru saat live
+  if (!lb.pl) return;
+  const n = lvFrames().length, atEnd = lb.pl.i >= lb.pl.n - 1; lb.pl.n = n;
+  if (n && atEnd && lb.pl.n > 0) lbShow(n - 1);
+  else lb.el.querySelector("[data-lb-seek]").max = Math.max(0, n - 1);
+  lb.live = !LV_TERMINAL.includes(lv.ex?.status);
+}
+function lbPlay(startIdx, { play = true } = {}) {
+  const f = lvFrames(); if (!f.length) return false;
+  lbOpen(null, `Alur: ${lv.ex.suite}`, !LV_TERMINAL.includes(lv.ex.status), true);
+  lb.pl = { i: 0, n: f.length, playing: false, speed: 1, timer: null, tok: 0 };
+  lbShow(Math.min(startIdx, f.length - 1)); lbToggle(play);
+  return true;
+}
+
 /* tautan gambar mana pun bertanda a.uat-zoom dibuka di lightbox (Ctrl/Cmd+klik tetap membuka tab baru) */
 document.addEventListener("click", guard(async (ev) => {
   const a = ev.target.closest("a.uat-zoom"); if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
@@ -62,7 +140,7 @@ window.uatRun = guard(async (caseIds, suiteId) => {
   if (caseIds && !caseIds.length) throw new Error("tidak ada test case untuk dijalankan");
   const url = us.projects.find((p) => p.id === us.suite?.project_id)?.base_url || "(tanpa URL dasar)";
   if (!caseIds && !confirm(`Jalankan semua ${us.suite.cases.length} test case di browser?\n\nProject: ${us.suite.project}\nURL diuji: ${url}`)) return;
-  const body = { suite_id: sid, case_ids: caseIds, headed: $("uatHeaded").checked, screenshots: $("uatShotMode").value };
+  const body = { suite_id: sid, case_ids: caseIds, headed: $("uatHeaded").checked, screenshots: $("uatShotMode").value, step_frames: $("uatFrames").checked };
   const r = await uatFetch("/executions", { method: "POST", json: body });
   lvAttach(r.execution_id);  // halaman Live langsung memantau run baru, bukan execution lama yang masih terpasang
   location.hash = "#uat-live";
@@ -82,7 +160,7 @@ function lvApply(ex, ev) {
     case "case_start": c.status = "RUNNING"; c.startTs = ev.ts; ex.curCase = c.id; ex.logs.push(`${hm}  ▶ ${c.code} ${c.name || ""}`); break;
     case "step_start": st.status = "RUNNING"; ex.curStep = st.id; break;
     case "step_end":
-      st.status = ev.status; st.error = ev.error; st.durMs = ev.duration_ms; st.shot = ev.shot; if (ev.url) ex.url = ev.url;
+      st.status = ev.status; st.error = ev.error; st.durMs = ev.duration_ms; st.shot = ev.shot; st.frame = ev.frame; st.title = ev.title; st.pageUrl = ev.url; if (ev.url) ex.url = ev.url;
       if (ev.preview) lv.previewSeq = ev.seq;
       if (ev.status !== "SKIPPED" && ev.status !== "CANCELLED") ex.logs.push(`${hm}    ${ev.status === "PASSED" ? "✓" : "✗"} ${ev.action} ${ev.duration_ms}ms${ev.error ? " — " + ev.error : ""}`);
       break;
@@ -162,9 +240,10 @@ function lvRenderSteps() {
   $("lvSteps").innerHTML = (c.expected ? `<div class="uat-expected mb-2"><b>Diharapkan:</b> ${esc(c.expected)}</div>` : "") + c.steps.map((s) => {
     const [color, icon] = LV_STATUS[s.status];
     const label = s.action ? `${esc(s.action)}${s.target ? ` <span class="mono">${esc(s.target)}</span>` : ""}${s.value ? ` = ${esc(s.value)}` : ""}` : esc(s.description || "(belum ada aksi)");
-    return `<div class="lv-step${s.status === "RUNNING" ? " lv-running" : ""}"><i class="ti ti-${icon} text-${color} ${s.status === "RUNNING" ? "spin" : ""}" aria-hidden="true"></i>
+    return `<div class="lv-step${s.status === "RUNNING" ? " lv-running" : ""}" data-lv-step="${esc(s.id)}"><i class="ti ti-${icon} text-${color} ${s.status === "RUNNING" ? "spin" : ""}" aria-hidden="true"></i>
       <div class="lv-body"><div>${s.order}. ${label} ${lvBadge(s.status)} ${s.durMs ? `<span class="small text-muted">${lvDur(s.durMs)}</span>` : ""}</div>
-      ${s.error ? `<div class="lv-err">${esc(s.error)}</div>` : ""}${s.shot ? `<button type="button" class="btn btn-link btn-sm p-0" data-lv-shot="${esc(s.shot)}">Lihat screenshot</button>` : ""}</div></div>`;
+      ${s.error ? `<div class="lv-err">${esc(s.error)}</div>` : ""}${s.pageUrl && s.frame ? `<div class="small text-muted lv-page">${esc(s.pageUrl)}${s.title ? " · " + esc(s.title) : ""}</div>` : ""}
+      ${s.frame ? `<button type="button" class="btn btn-link btn-sm p-0 me-2" data-lv-frame="${esc(s.frame)}"><i class="ti ti-player-play me-1" aria-hidden="true"></i>Putar dari sini</button>` : ""}${s.shot ? `<button type="button" class="btn btn-link btn-sm p-0" data-lv-shot="${esc(s.shot)}">Lihat screenshot</button>` : ""}</div></div>`;
   }).join("");
 }
 function lvElapsed() {
@@ -186,6 +265,7 @@ async function lvPreview() {
 /* ---------- polling ---------- */
 /* Pantau execution `id` dari awal: buang state execution sebelumnya. */
 function lvAttach(id) {
+  lbClose(); lvFramesReset();
   Object.assign(lv, { id, since: 0, ex: null, previewSeq: 0, follow: true, sel: null });
   localStorage.setItem("uatLastExec", id);
 }
@@ -205,7 +285,7 @@ async function lvPoll() {
     if (lv.id) {
       const d = await uatFetch(`/executions/${lv.id}/live?since=${lv.since}`);
       for (const ev of d.events) { if (ev.type === "execution_start") { lv.ex = lvInit(ev); lv.follow = true; } else if (lv.ex) lvApply(lv.ex, ev); }
-      if (d.events.length) { lv.since = d.last_seq; lvRender(); lvPreview(); }
+      if (d.events.length) { lv.since = d.last_seq; lvRender(); lvPreview(); lbSync(); }
       if (LV_TERMINAL.includes(d.status)) delay = 5000; // selesai: cukup cek sesekali, mis. execution baru
     }
   } catch (e) {
@@ -236,9 +316,14 @@ $("lvCases").addEventListener("click", (ev) => { const b = ev.target.closest("[d
 $("lvPreview").addEventListener("click", guard(async (ev) => {  // preview browser: lightbox yang mengikuti frame terbaru
   const a = ev.target.closest("a.uat-zoom"); if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
   ev.preventDefault(); ev.stopPropagation();
-  await uatOpenImage(a.href, a.dataset.title, { live: !LV_TERMINAL.includes(lv.ex?.status) });
+  const live = !LV_TERMINAL.includes(lv.ex?.status), n = lvFrames().length;
+  // ada frame per step: buka pemutar (live: mulai dari frame terbaru, selesai: putar dari awal); jika tidak, gambar tunggal
+  if (n && lbPlay(live ? n - 1 : 0, { play: !live })) return;
+  await uatOpenImage(a.href, a.dataset.title, { live });
 }));
 $("lvSteps").addEventListener("click", guard(async (ev) => {
+  const fr = ev.target.closest("[data-lv-frame]");
+  if (fr) { const i = lvFrames().findIndex((x) => x.s.frame === fr.dataset.lvFrame); if (i >= 0) lbPlay(i); return; }
   const b = ev.target.closest("[data-lv-shot]"); if (!b) return;
   const url = await uatBlob(`/executions/${lv.ex.id}/files/${b.dataset.lvShot}`);
   try { await uatOpenImage(url, `Screenshot · ${lv.ex.suite}`); } finally { URL.revokeObjectURL(url); }

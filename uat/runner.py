@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
 import re
 import threading
 import time
@@ -25,7 +26,7 @@ log = logging.getLogger("uat.runner")
 STORAGE = store.ROOT / "storage"
 PASSED, FAILED, SKIPPED, CANCELLED = "PASSED", "FAILED", "SKIPPED", "CANCELLED"
 SHOT_MODES = ("failure", "every_step", "none")
-EVIDENCE_SUBDIRS = ("screenshots", "videos", "traces", "logs", "reports")
+EVIDENCE_SUBDIRS = ("screenshots", "frames", "videos", "traces", "logs", "reports")
 
 
 @dataclass
@@ -38,6 +39,7 @@ class RunConfig:
     viewport: tuple[int, int] = (1366, 768)
     baseline_dir: Path | None = None  # diisi run_suite: storage/baselines/<project_id>
     live_preview: Path | None = None  # jika diisi, screenshot JPEG terbaru ditulis ke sini setelah tiap step
+    step_frames: bool = True  # simpan frame JPEG kecil tiap step (frames/) agar alur bisa diputar ulang seperti video
 
     def __post_init__(self):
         if self.screenshots not in SHOT_MODES:
@@ -184,14 +186,22 @@ def run_case(browser, case: dict, cfg: RunConfig, base_url: str, evidence_dir: P
                     shot = rel
                 except PlaywrightError as exc:
                     log.warning("screenshot gagal: %s", _first_line(exc))
-            live = False
-            if cfg.live_preview is not None:
+            live, frame, title = False, None, ""
+            if cfg.step_frames or cfg.live_preview is not None:
                 try:
-                    sess.page.screenshot(path=str(cfg.live_preview), type="jpeg", quality=60)
-                    live = True
-                except PlaywrightError:
-                    pass  # halaman sedang berpindah/tertutup; preview berikutnya akan menyusul
-            on_event({"type": "step_end", "case_id": case["id"], "step_id": st["id"], "preview": live, "shot": shot, **row})
+                    title = sess.page.title()
+                    target = evidence_dir / f"frames/{_slug(case['code'])}-{st['order']:03d}.jpg" if cfg.step_frames else cfg.live_preview
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    sess.page.screenshot(path=str(target), type="jpeg", quality=60)
+                    if cfg.step_frames:
+                        frame = target.relative_to(evidence_dir).as_posix()
+                        if cfg.live_preview is not None:
+                            shutil.copyfile(target, cfg.live_preview)
+                    live = cfg.live_preview is not None
+                except (PlaywrightError, OSError):
+                    pass  # halaman sedang berpindah/tertutup; frame berikutnya akan menyusul
+            on_event({"type": "step_end", "case_id": case["id"], "step_id": st["id"], "preview": live, "shot": shot,
+                      "frame": frame, "title": title, **row})
         results.append(row)
 
     last_step = case["steps"][-1]["id"] if case["steps"] else ""

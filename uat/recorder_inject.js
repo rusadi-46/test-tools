@@ -97,6 +97,16 @@
     else if (el.type === "checkbox" || el.type === "radio") send({ type: el.checked ? "check" : "uncheck", ...base });
     else if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") send({ type: "fill", value: isSensitive(el) ? "" : el.value, sensitive: isSensitive(el), password: el.type === "password", ...base });
   }, true);
+  // Isian dicatat saat diketik (ditunda 400 ms), bukan hanya saat field kehilangan fokus: nilai terakhir tidak hilang bila perekaman dihentikan
+  let typing = null;
+  document.addEventListener("input", (ev) => {
+    if (!ev.isTrusted) return;
+    const el = ev.target;
+    if (!(el instanceof Element) || !["INPUT", "TEXTAREA"].includes(el.tagName) || ["checkbox", "radio", "button", "submit", "reset", "file"].includes(el.type)) return;
+    clearTimeout(typing);
+    typing = setTimeout(() => send({ type: "fill", value: isSensitive(el) ? "" : el.value, sensitive: isSensitive(el), password: el.type === "password",
+      cands: candidates(el), label: (labelOf(el) || el.getAttribute("placeholder") || el.name || "").slice(0, 60) }), 400);
+  }, true);
   document.addEventListener("keydown", (ev) => {
     if (!ev.isTrusted || ev.key !== "Enter") return;
     const el = ev.target; if (!(el instanceof Element) || el.tagName !== "INPUT") return;
