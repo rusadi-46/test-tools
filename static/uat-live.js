@@ -19,12 +19,14 @@ function lvFrameUrl(path) {
   if (!lvFrameCache.has(key)) lvFrameCache.set(key, uatBlob(`/executions/${lv.ex.id}/files/${path}`));
   return lvFrameCache.get(key);
 }
+/* Sumber pemutar: Live memakai state execution berjalan; Riwayat memberi sumber sendiri (uatPlayFrames). */
+const lvSrc = { list: () => lvFrames(), url: (path) => lvFrameUrl(path), select: (c, s) => lvSelect(c.id, s.id), title: () => `Alur: ${lv.ex.suite}`, live: () => !LV_TERMINAL.includes(lv.ex?.status) };
 function lvFramesReset() { lvFrameCache.forEach((p) => p.then((u) => URL.revokeObjectURL(u)).catch(() => {})); lvFrameCache.clear(); }
 const lvFrames = () => { const out = []; lv.ex?.cases.forEach((c) => c.steps.forEach((s) => { if (s.frame) out.push({ c, s }); })); return out; };
 function lbClose() {
   if (!lb.el) return;
   if (document.fullscreenElement === lb.el) document.exitFullscreen().catch(() => {});
-  if (lb.pl) { clearTimeout(lb.pl.timer); lb.pl = null; }
+  if (lb.pl) { clearTimeout(lb.pl.timer); lb.pl.src.dispose?.(); lb.pl = null; }
   lb.el.remove(); if (lb.url) URL.revokeObjectURL(lb.url); document.removeEventListener("keydown", lbKey, true);
   document.body.classList.remove("lb-open");
   Object.assign(lb, { el: null, url: null, live: false }); lb.opener?.focus?.();
@@ -83,29 +85,29 @@ function lbToggle(on) {
 }
 function lbTick() {
   const pl = lb.pl; if (!pl?.playing) return;
-  const f = lvFrames(), cur = f[pl.i];
+  const f = pl.src.list(), cur = f[pl.i];
   const wait = Math.min(2500, Math.max(600, cur?.s.durMs || 800)) / pl.speed;  // jeda mengikuti durasi step sungguhan
   pl.timer = setTimeout(() => {
     if (!lb.pl) return;
-    if (pl.i < lvFrames().length - 1) { lbShow(pl.i + 1); lbTick(); }
+    if (pl.i < pl.src.list().length - 1) { lbShow(pl.i + 1); lbTick(); }
     else if (!lb.live) lbToggle(false);  // run selesai: berhenti di frame akhir; saat live tunggu frame baru
     else lbTick();
   }, wait);
 }
-function lbStep(d) { const n = lvFrames().length; if (n) { lbToggle(false); lbShow(Math.min(n - 1, Math.max(0, lb.pl.i + d))); } }
+function lbStep(d) { const n = lb.pl.src.list().length; if (n) { lbToggle(false); lbShow(Math.min(n - 1, Math.max(0, lb.pl.i + d))); } }
 async function lbShow(i) {
-  const pl = lb.pl, f = lvFrames(); if (!pl || !f[i]) return;
+  const pl = lb.pl, f = pl?.src.list(); if (!pl || !f[i]) return;
   pl.i = i; const { c, s } = f[i], tok = ++pl.tok;
   const img = lb.el.querySelector(".lb-stage img");
   lb.el.querySelector("[data-lb-seek]").max = f.length - 1; lb.el.querySelector("[data-lb-seek]").value = i;
   lb.el.querySelector("[data-lb-count]").textContent = `${i + 1}/${f.length}`;
   lb.el.querySelector(".lb-cap").innerHTML = `<b>${esc(c.code)}</b> · ${s.order}. ${esc(s.action)}${s.target ? ` <span class="mono">${esc(s.target)}</span>` : ""}${s.value ? ` = ${esc(s.value)}` : ""} <span class="badge bg-${LV_STATUS[s.status][0]}">${s.status}</span>${s.pageUrl ? `<div class="lb-url mono">${esc(s.pageUrl)}${s.title ? " · " + esc(s.title) : ""}</div>` : ""}${s.error ? `<div class="text-danger">${esc(s.error)}</div>` : ""}`;
   try {
-    const url = await lvFrameUrl(s.frame);
+    const url = await pl.src.url(s.frame);
     if (tok === pl.tok && lb.pl) img.src = url;  // abaikan jawaban lambat dari frame yang sudah dilewati
-    const nxt = f[i + 1]; if (nxt) lvFrameUrl(nxt.s.frame).catch(() => {});  // muat frame berikutnya lebih dulu agar mulus
+    const nxt = f[i + 1]; if (nxt) pl.src.url(nxt.s.frame).catch(() => {});  // muat frame berikutnya lebih dulu agar mulus
   } catch { /* frame hilang: biarkan frame sebelumnya */ }
-  lvSelect(c.id, s.id);
+  pl.src.select?.(c, s);
 }
 function lvSelect(caseId, stepId) {  // daftar case/step ikut ke frame yang diputar
   if (lv.sel !== caseId) { lv.sel = caseId; lv.follow = false; lvRender(); }
@@ -114,15 +116,16 @@ function lvSelect(caseId, stepId) {  // daftar case/step ikut ke frame yang dipu
 }
 function lbSync() {  // dipanggil tiap render: frame baru saat live
   if (!lb.pl) return;
+  if (lb.pl.src !== lvSrc) return;
   const n = lvFrames().length, atEnd = lb.pl.i >= lb.pl.n - 1; lb.pl.n = n;
   if (n && atEnd && lb.pl.n > 0) lbShow(n - 1);
   else lb.el.querySelector("[data-lb-seek]").max = Math.max(0, n - 1);
   lb.live = !LV_TERMINAL.includes(lv.ex?.status);
 }
-function lbPlay(startIdx, { play = true } = {}) {
-  const f = lvFrames(); if (!f.length) return false;
-  lbOpen(null, `Alur: ${lv.ex.suite}`, !LV_TERMINAL.includes(lv.ex.status), true);
-  lb.pl = { i: 0, n: f.length, playing: false, speed: 1, timer: null, tok: 0 };
+function lbPlay(startIdx, { play = true, src = lvSrc } = {}) {
+  const f = src.list(); if (!f.length) return false;
+  lbOpen(null, src.title(), src.live(), true);
+  lb.pl = { i: 0, n: f.length, playing: false, speed: 1, timer: null, tok: 0, src };
   lbShow(Math.min(startIdx, f.length - 1)); lbToggle(play);
   return true;
 }

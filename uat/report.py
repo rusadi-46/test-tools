@@ -43,8 +43,12 @@ def build(execution_id: str) -> dict | None:
         return None
     shots: dict[str, list[dict]] = {}  # screenshot biasa + visual_actual/visual_diff
     logs: dict[str, dict[str, str]] = {}
+    frames: dict[str, dict] = {}  # frame per step untuk pemutar alur; bukan lampiran laporan
     for e in d["evidence"]:
-        if e["kind"] in ("screenshot", "visual_actual", "visual_diff"):
+        if e["kind"] == "frame":
+            url, _, title = e["note"].partition("\t")
+            frames[e["step_id"]] = {"path": e["path"], "url": url, "title": title}
+        elif e["kind"] in ("screenshot", "visual_actual", "visual_diff"):
             shots.setdefault(e["step_id"], []).append({"path": e["path"], "note": e["note"], "kind": e["kind"]})
         else:
             logs.setdefault(e["case_id"], {})[e["kind"]] = e["note"]
@@ -54,6 +58,7 @@ def build(execution_id: str) -> dict | None:
         c["console"], c["network"] = logs.get(c["case_id"], {}).get("console", ""), logs.get(c["case_id"], {}).get("network", "")
         for s in c["steps"]:
             s["images"] = shots.get(s["step_id"], [])
+            s["frame"] = frames.get(s["step_id"])
     cases = d.pop("results")
     d.pop("evidence")
     n = {k: sum(c["status"] == k for c in cases) for k in ("PASSED", "FAILED", "SKIPPED", "CANCELLED")}
