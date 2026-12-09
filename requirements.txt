@@ -12,3 +12,4 @@ psycopg2-binary>=2.9
 #   pymysql          -> mysql+pymysql://...
 # dev/test:
 pytest>=8.0
+httpx2>=2.0                    # dipakai starlette.testclient (tests/test_features.py)
