@@ -2,7 +2,7 @@
 
 Konsol pengujian internal: uji beban dan verifikasi data (DB/Redis), disiapkan untuk kebutuhan pentest internal ke depan. Nama package dan perintah CLI tetap `stresstest` (`python -m stresstest ...`).
 
-Deploy ke VPS (systemd + Nginx + HTTPS): lihat [docs/DEPLOY.md](docs/DEPLOY.md).
+Dokumentasi: [docs/SETUP.md](docs/SETUP.md) (lokal, VPS, Docker), [docs/DEPLOY.md](docs/DEPLOY.md) (VPS: systemd + Nginx + HTTPS), [docs/FLOW-SYSTEM.md](docs/FLOW-SYSTEM.md) (cara kerja sistem). Docker: `cp .env.example .env && docker compose up -d --build`.
 
 Aplikasi stress test berbasis [Locust](https://docs.locust.io) dengan UI web bergaya Vuexy. Seluruh perilaku test dibaca dari satu file scenario (YAML/JSON), jadi endpoint, payload, dan proxy bisa diubah tanpa menyentuh kode.
 

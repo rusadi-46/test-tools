@@ -1,5 +1,7 @@
 # Deploy TestForge ke VPS
 
+> Ringkasan tiga cara menjalankan (lokal, VPS, Docker) dan langkah tambahan untuk **UAT otomasi** (browser, folder data) ada di [SETUP.md](SETUP.md). Cara kerja sistem: [FLOW-SYSTEM.md](FLOW-SYSTEM.md).
+
 Panduan memasang TestForge (konsol uji beban + verifikasi DB/Redis) di VPS Linux (Ubuntu/Debian) sebagai service internal: berjalan di belakang Nginx dengan HTTPS, dilindungi token API, dan tidak terbuka ke publik.
 
 > TestForge bisa mengirim beban besar ke host mana pun dan menyimpan kredensial DB/Redis. Perlakukan seperti alat internal berisiko tinggi: akses hanya lewat VPN/IP kantor, dan hanya uji sistem yang berizin.
@@ -56,12 +58,12 @@ Folder project belum memakai git, jadi salin dari mesin lokal dengan `rsync`. **
 ```bash
 # dijalankan di mesin lokal, dari folder project
 rsync -av --delete \
-  --exclude env/ --exclude runs/ --exclude data/ \
+  --exclude env/ --exclude runs/ --exclude data/ --exclude storage/ \
   --exclude __pycache__/ --exclude .pytest_cache/ --exclude 'demo/*.db' \
   ./ user@VPS:/tmp/testforge-src/
 
 # di VPS
-sudo rsync -a --delete --exclude env/ --exclude runs/ --exclude data/ /tmp/testforge-src/ /opt/testforge/app/
+sudo rsync -a --delete --exclude env/ --exclude runs/ --exclude data/ --exclude storage/ /tmp/testforge-src/ /opt/testforge/app/
 sudo chown -R testforge:testforge /opt/testforge
 ```
 
@@ -256,10 +258,10 @@ Lalu dari browser:
 
 ```bash
 # lokal -> VPS, sama seperti langkah 4 (runs/ dan data/ tidak disentuh)
-rsync -av --delete --exclude env/ --exclude runs/ --exclude data/ \
+rsync -av --delete --exclude env/ --exclude runs/ --exclude data/ --exclude storage/ \
   --exclude __pycache__/ --exclude .pytest_cache/ --exclude 'demo/*.db' ./ user@VPS:/tmp/testforge-src/
 # di VPS
-sudo rsync -a --delete --exclude env/ --exclude runs/ --exclude data/ /tmp/testforge-src/ /opt/testforge/app/
+sudo rsync -a --delete --exclude env/ --exclude runs/ --exclude data/ --exclude storage/ /tmp/testforge-src/ /opt/testforge/app/
 sudo chown -R testforge:testforge /opt/testforge
 sudo -u testforge /opt/testforge/app/env/bin/pip install -r /opt/testforge/app/requirements.txt
 sudo systemctl restart testforge     # pastikan tidak ada run berjalan
