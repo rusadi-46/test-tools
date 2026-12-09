@@ -46,7 +46,7 @@ function toUI(sc) {
       };
     }),
     checks: (sc.checks || []).map((c) => ({
-      type: c.type || "db", name: c.name || "", url: c.url || "", connection: c.connection || "", query: c.query || "", command: c.command || "", field: c.field || "",
+      type: c.type || "db", name: c.name || "", url: c.url || "", connection: c.connection || "", query: c.query || "", params: jt(c.params), command: c.command || "", field: c.field || "",
       hasExpect: !!c.expect, ex: { mode: c.expect?.mode || "delta", op: c.expect?.op || "==", value: c.expect ? String(c.expect.value) : "" },
     })),
     watch: window.watchFromConfig(sc.watch),
@@ -143,7 +143,7 @@ function fromUI() {
   const checks = M.checks.map((c) => {
     const o = { type: c.type, name: c.name };
     if (c.connection) o.connection = c.connection; else o.url = c.url;
-    if (c.type === "db") { o.query = c.query; } else { o.command = c.command; if (c.field.trim()) o.field = c.field.trim(); }
+    if (c.type === "db") { o.query = c.query; const pr = parse(c.params, `cek ${c.name || "db"} params`); if (pr !== undefined) o.params = pr; } else { o.command = c.command; if (c.field.trim()) o.field = c.field.trim(); }
     if (c.hasExpect) o.expect = { mode: c.ex.mode, op: c.ex.op, value: coerce(c.ex.value) };
     return o;
   });
@@ -273,7 +273,8 @@ function checkCard(c, i) {
       ${field("Koneksi", `<select class="form-select" data-p="${P}.connection" data-t="str">${window.connOptions(c.type, c.connection)}</select>${window.connMissingNote(c.type, c.connection)}`
         + (c.connection ? "" : `<input class="form-control mono mt-1" data-p="${P}.url" data-t="str" value="${attr(c.url)}" placeholder="${c.type === "db" ? "postgresql+psycopg2://user:${DB_PASS}@host/db" : "redis://${REDIS_HOST}:6379/0"}">`), "col-md-6", "Atur profil di menu Koneksi DB &amp; Redis")}
       <div class="col-md-1 text-end pt-4"><button class="btn btn-label-danger btn-sm" data-act="del-check" data-i="${i}"><i class="ti ti-trash"></i></button></div>
-      ${c.type === "db" ? field("Query (SELECT saja)", area(`${P}.query`, c.query, 2, "SELECT COUNT(*) FROM orders", "str"), "col-md-12")
+      ${c.type === "db" ? field("Query (SELECT saja)", area(`${P}.query`, c.query, 2, "SELECT COUNT(*) FROM orders WHERE ticket_id = :ticket_id", "str"), "col-md-8")
+        + field("Parameter (JSON)", area(`${P}.params`, c.params, 2, '{"ticket_id": 1612}', "json"), "col-md-4", "Isi untuk <code>:nama</code> di query")
         : field("Perintah Redis (baca saja)", inp(`${P}.command`, c.command, { ph: "GET orders:count", cls: "mono" }), "col-md-8") + field("Ambil field", inp(`${P}.field`, c.field, { ph: "opsional, mis. used_memory" }), "col-md-4", "Untuk hasil dict seperti INFO")}
       <div class="col-12">${sw(`${P}.hasExpect`, c.hasExpect, "Evaluasi otomatis (expect)")}</div>${ex}
     </div></div></div>`;
@@ -421,7 +422,7 @@ B.addEventListener("click", async (ev) => {
   else if (act === "del-kv") { getPath(M, b.dataset.p).splice(i, 1); }
   else if (act === "add-url") { M.proxy.urls.push(""); }
   else if (act === "del-url") { M.proxy.urls.splice(i, 1); }
-  else if (act === "add-check") { M.checks.push({ type: b.dataset.k, name: "", url: "", query: "", command: "", field: "", hasExpect: false, ex: { mode: "delta", op: "==", value: "" } }); }
+  else if (act === "add-check") { M.checks.push({ type: b.dataset.k, name: "", url: "", query: "", params: "", command: "", field: "", hasExpect: false, ex: { mode: "delta", op: "==", value: "" } }); }
   else if (act === "del-check") { M.checks.splice(i, 1); }
   else if (act === "test-proxy") { return testProxy(); }
   renderForm(); scheduleSync();
