@@ -35,14 +35,15 @@ const uhOpen = guard(async (id) => {
     <div class="small text-muted" style="overflow-wrap:anywhere">${esc(d.project)} · ${esc(d.base_url || "(tanpa URL dasar)")} · ID <span class="mono">${esc(d.id)}</span><br>
     Mulai ${esc(new Date(d.started_at).toLocaleString("id-ID"))} · Durasi ${esc(s.duration_label)} · ${d.headed ? "headed" : "headless"}</div></div>
     <div class="uh-sum">${cell("Total", s.total)}${cell("Passed", s.passed, "is-pass")}${cell("Failed", s.failed, "is-fail")}${cell("Skipped", s.skipped)}${cell("Cancelled", s.cancelled)}${cell("Pass rate", s.pass_rate_label)}</div>
-    <div class="form-text">Pass rate = Passed ÷ (Passed + Failed); Skipped dan Cancelled tidak dihitung.</div>`;
+    <div class="form-text">Pass rate = Passed ÷ (Passed + Failed); Skipped dan Cancelled tidak dihitung.</div>
+    ${uhHasFrames(d) ? `<button type="button" class="btn btn-label-primary btn-sm mt-2" data-uh-play=""><i class="ti ti-player-play me-1" aria-hidden="true"></i>Putar alur execution</button>` : ""}`;
   $("uhFilter").value = ""; uhRenderCases(); uhShow("uhDetail");
 });
 function uhRenderCases() {
   const f = $("uhFilter").value, d = uh.detail;
   $("uhCases").innerHTML = d.cases.filter((c) => !f || c.status === f).map((c) => `<details class="uh-case"${c.status === "FAILED" ? " open" : ""}>
     <summary>${uhBadge(c.status)}<span class="mono">${esc(c.code)}</span><span class="uh-name">${esc(c.name)}</span><span class="small text-muted">${esc(c.duration_label)}</span></summary>
-    <div class="uh-body">${c.expected ? `<div><b>Diharapkan:</b> ${esc(c.expected)}</div>` : ""}<div class="${c.status === "FAILED" ? "text-danger" : ""}"><b>Aktual:</b> ${esc(c.actual)}</div>
+    <div class="uh-body">${c.steps.some((s) => s.frame) ? `<button type="button" class="btn btn-label-primary btn-sm mb-2" data-uh-play="${esc(c.case_id)}"><i class="ti ti-player-play me-1" aria-hidden="true"></i>Putar alur case ini</button>` : ""}${c.expected ? `<div><b>Diharapkan:</b> ${esc(c.expected)}</div>` : ""}<div class="${c.status === "FAILED" ? "text-danger" : ""}"><b>Aktual:</b> ${esc(c.actual)}</div>
       <div class="table-responsive mt-2"><table class="table table-sm mb-0"><thead><tr><th>#</th><th>Aksi</th><th>Status</th><th>Durasi</th><th>Pesan</th></tr></thead><tbody>
       ${c.steps.map((s) => `<tr><td>${s.position}</td><td>${esc(s.action || s.description || "(belum ada aksi)")}${s.target ? ` <span class="mono">${esc(s.target)}</span>` : ""}${s.value ? ` = ${esc(s.value)}` : ""}</td>
         <td>${uhBadge(s.status)}</td><td>${s.duration_ms} ms</td><td><span class="text-danger">${esc(s.error)}</span>${s.note ? `<span class="text-muted small">${esc(s.note)}</span>` : ""}
@@ -125,3 +126,20 @@ window.uatHistoryLoad = async () => {
   const open = localStorage.getItem("uatOpenExec");
   if (open) { localStorage.removeItem("uatOpenExec"); uhOpen(open); } else uhShow("uhList");
 };
+
+/* ---------- putar ulang alur dari frame yang tersimpan ---------- */
+const uhHasFrames = (d) => d.cases.some((c) => c.steps.some((s) => s.frame));
+function uhFrameSource(d, caseId) {
+  const cache = new Map();
+  const list = () => d.cases.filter((c) => !caseId || c.case_id === caseId).flatMap((c) => c.steps.filter((s) => s.frame).map((s) => ({
+    c: { id: c.case_id, code: c.code },
+    s: { id: s.step_id, order: s.position, action: s.action, target: s.target, value: s.value, status: s.status, error: s.error, durMs: s.duration_ms,
+      frame: s.frame.path, pageUrl: s.frame.url, title: s.frame.title } })));
+  return { list, title: () => `Alur: ${d.suite}`, live: () => false,
+    url: (path) => { if (!cache.has(path)) cache.set(path, uatBlob(`/executions/${d.id}/files/${path}`)); return cache.get(path); },
+    dispose: () => { cache.forEach((p) => p.then((u) => URL.revokeObjectURL(u)).catch(() => {})); cache.clear(); } };
+}
+document.addEventListener("click", guard(async (ev) => {
+  const b = ev.target.closest("[data-uh-play]"); if (!b || !uh.detail) return;
+  if (!lbPlay(0, { src: uhFrameSource(uh.detail, b.dataset.uhPlay) })) throw new Error("tidak ada frame tersimpan untuk execution ini");
+}));

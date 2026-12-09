@@ -65,6 +65,15 @@ def test_detail_summary_and_pass_rate(env):
     assert [c["code"] for c in d["failed_cases"]] == ["B"]
 
 
+def test_frame_evidence_exposed_per_step_but_not_as_attachment(env):
+    client, sid, suite, tmp = env
+    frame = [{"step_id": "s1", "kind": "frame", "path": "frames/A-001.jpg", "note": "http://x/login\tMasuk"}]
+    eid = _exec(sid, [(suite["A"], "PASSED", [_step(1, "PASSED")], frame)], tmp)
+    st = client.get(f"/api/uat/executions/{eid}/detail").json()["cases"][0]["steps"][0]
+    assert st["frame"] == {"path": "frames/A-001.jpg", "url": "http://x/login", "title": "Masuk"}
+    assert st["images"] == []  # frame bukan lampiran laporan (HTML/XLSX/PDF)
+
+
 def test_report_snapshot_survives_step_edit(env):
     client, sid, suite, tmp = env
     eid = _run1(sid, suite, tmp)

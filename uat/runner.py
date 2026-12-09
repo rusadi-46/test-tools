@@ -195,6 +195,7 @@ def run_case(browser, case: dict, cfg: RunConfig, base_url: str, evidence_dir: P
                     sess.page.screenshot(path=str(target), type="jpeg", quality=60)
                     if cfg.step_frames:
                         frame = target.relative_to(evidence_dir).as_posix()
+                        evidence.append({"step_id": st["id"], "kind": "frame", "path": frame, "note": f"{row.get('url', '')}\t{title}"[:480]})
                         if cfg.live_preview is not None:
                             shutil.copyfile(target, cfg.live_preview)
                     live = cfg.live_preview is not None
