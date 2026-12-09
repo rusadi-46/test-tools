@@ -63,7 +63,7 @@ function buildJump() {
 document.querySelector("#page-guide").addEventListener("click", (ev) => {
   const a = ev.target.closest("[data-g]"); if (!a) return;
   ev.preventDefault();
-  scrollTo({ top: $(a.dataset.g).getBoundingClientRect().top + scrollY - 90, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  scrollTo({ top: $(a.dataset.g).getBoundingClientRect().top + scrollY - (a.closest("#page-guide") ? 150 : 90), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 });
 new MutationObserver(buildJump).observe($("builder"), { childList: true });
 $("jumpBar").addEventListener("click", (ev) => {
