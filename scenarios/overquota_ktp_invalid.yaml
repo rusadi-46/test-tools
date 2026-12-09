@@ -38,7 +38,7 @@ endpoints:
         phone: "8{{rand_int:1000000000:9999999999}}"
         nationality: local
         transaction_type: redis
-        dc_id: "7006916"
+        dc_id: "1000001"
         detikpayment: "true"
         expired_minutes: 1
         nik: "99{{rand_int:10000000000000:99999999999999}}"
