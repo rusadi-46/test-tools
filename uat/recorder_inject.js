@@ -1,7 +1,7 @@
-/* Disuntikkan ke setiap halaman (frame utama saja). Mengirim event interaksi + kandidat locator ke Python.
+/* Disuntikkan ke setiap halaman dan iframe-nya. Mengirim event interaksi + kandidat locator ke Python.
    Urutan kandidat: testid > role+name > label > placeholder > teks > css > xpath. `u` = unik di halaman (perkiraan). */
 (() => {
-  if (window.top !== window || window.__uatRecInstalled) return;
+  if (window.__uatRecInstalled) return;  // berjalan di semua frame; Python menambahkan awalan frame= untuk iframe
   window.__uatRecInstalled = true;
   const send = (p) => { try { window.__uatRec(p); } catch (e) { /* binding belum siap */ } };
   const norm = (s) => (s || "").replace(/\s+/g, " ").trim();

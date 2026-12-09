@@ -43,7 +43,7 @@ function uhRenderCases() {
   const f = $("uhFilter").value, d = uh.detail;
   $("uhCases").innerHTML = d.cases.filter((c) => !f || c.status === f).map((c) => `<details class="uh-case"${c.status === "FAILED" ? " open" : ""}>
     <summary>${uhBadge(c.status)}<span class="mono">${esc(c.code)}</span><span class="uh-name">${esc(c.name)}</span><span class="small text-muted">${esc(c.duration_label)}</span></summary>
-    <div class="uh-body">${c.steps.some((s) => s.frame) ? `<button type="button" class="btn btn-label-primary btn-sm mb-2" data-uh-play="${esc(c.case_id)}"><i class="ti ti-player-play me-1" aria-hidden="true"></i>Putar alur case ini</button>` : ""}${c.expected ? `<div><b>Diharapkan:</b> ${esc(c.expected)}</div>` : ""}<div class="${c.status === "FAILED" ? "text-danger" : ""}"><b>Aktual:</b> ${esc(c.actual)}</div>
+    <div class="uh-body">${c.video ? `<button type="button" class="btn btn-label-primary btn-sm mb-2 me-1" data-uh-video="${esc(c.video)}"><i class="ti ti-video me-1" aria-hidden="true"></i>Video case ini</button>` : ""}${c.steps.some((s) => s.frame) ? `<button type="button" class="btn btn-label-primary btn-sm mb-2" data-uh-play="${esc(c.case_id)}"><i class="ti ti-player-play me-1" aria-hidden="true"></i>Putar alur case ini</button>` : ""}${c.expected ? `<div><b>Diharapkan:</b> ${esc(c.expected)}</div>` : ""}<div class="${c.status === "FAILED" ? "text-danger" : ""}"><b>Aktual:</b> ${esc(c.actual)}</div>
       <div class="table-responsive mt-2"><table class="table table-sm mb-0"><thead><tr><th>#</th><th>Aksi</th><th>Status</th><th>Durasi</th><th>Pesan</th></tr></thead><tbody>
       ${c.steps.map((s) => `<tr><td>${s.position}</td><td>${esc(s.action || s.description || "(belum ada aksi)")}${s.target ? ` <span class="mono">${esc(s.target)}</span>` : ""}${s.value ? ` = ${esc(s.value)}` : ""}</td>
         <td>${uhBadge(s.status)}</td><td>${s.duration_ms} ms</td><td><span class="text-danger">${esc(s.error)}</span>${s.note ? `<span class="text-muted small">${esc(s.note)}</span>` : ""}
@@ -140,6 +140,8 @@ function uhFrameSource(d, caseId) {
     dispose: () => { cache.forEach((p) => p.then((u) => URL.revokeObjectURL(u)).catch(() => {})); cache.clear(); } };
 }
 document.addEventListener("click", guard(async (ev) => {
+  const v = ev.target.closest("[data-uh-video]");
+  if (v && uh.detail) { const url = await uatBlob(`/executions/${uh.detail.id}/files/${v.dataset.uhVideo}`); try { await uatOpenVideo(url, `Video · ${uh.detail.suite}`); } finally { URL.revokeObjectURL(url); } return; }
   const b = ev.target.closest("[data-uh-play]"); if (!b || !uh.detail) return;
   if (!lbPlay(0, { src: uhFrameSource(uh.detail, b.dataset.uhPlay) })) throw new Error("tidak ada frame tersimpan untuk execution ini");
 }));

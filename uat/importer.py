@@ -158,6 +158,12 @@ def _detect_columns(row: list[str]) -> dict[str, int]:
     return found
 
 
+def _is_header_row(row: list[str]) -> bool:
+    """Baris judul kolom yang berulang di tengah sheet (mis. tiap grup) bukan data."""
+    cols = _detect_columns(row)
+    return len(cols) >= 2 and bool(set(cols) & {"id", "action", "description", "expected", "name"})
+
+
 def _detect_header(grid: list[list[str]]) -> tuple[int, dict[str, int]] | None:
     best: tuple[int, int, dict[str, int]] | None = None
     for i, row in enumerate(grid[:HEADER_SCAN_ROWS]):
@@ -185,6 +191,9 @@ def _parse_structured(grid, hdr: int, cols: dict[str, int], ctx: _Ctx) -> list[C
     for i in range(hdr + 1, len(grid)):
         row, xl = grid[i], i + 1
         if not any(row):
+            continue
+        if _is_header_row(row):
+            ctx.add("info", "baris judul kolom berulang dilewati", xl)
             continue
         cid, action_raw = _get(row, cols, "id"), _get(row, cols, "action")
         target, value = _get(row, cols, "target"), _get(row, cols, "value")
@@ -231,6 +240,9 @@ def _parse_manual(grid, hdr: int, cols: dict[str, int], ctx: _Ctx) -> list[Case]
         row, xl = grid[i], i + 1
         desc, expected = _get(row, cols, "description"), _get(row, cols, "expected")
         filled = [c for c in row if c]
+        if _is_header_row(row):
+            ctx.add("info", "baris judul kolom berulang dilewati", xl)
+            continue
         if len(filled) > 2 and len(set(filled)) == 1:  # baris judul grup hasil merge sel
             group = filled[0]
             continue

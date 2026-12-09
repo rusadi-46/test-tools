@@ -136,6 +136,19 @@ def test_step_frames_saved_by_default_and_can_be_disabled(browser, tmp_path, sit
     assert not (off / "frames").exists()
 
 
+def test_video_recorded_only_when_enabled(browser, tmp_path, site):
+    res, ev = _run(browser, tmp_path, site, [("buka", "", "/"), ("cek_title", "", "Beranda")], video=True)
+    vids = [e for e in ev if e["kind"] == "video"]
+    assert res["status"] == runner.PASSED and [v["path"] for v in vids] == ["videos/T1.webm"]
+    assert (tmp_path / vids[0]["path"]).stat().st_size > 0
+    assert not (tmp_path / "videos" / "_tmp").exists()  # folder sementara dibersihkan
+
+    off = tmp_path / "off"
+    off.mkdir()
+    _, ev2 = runner.run_case(browser, _case("T1", [("buka", "", "/")]), runner.RunConfig(step_timeout_ms=3000), site, off)
+    assert not any(e["kind"] == "video" for e in ev2) and not (off / "videos").exists()
+
+
 def test_failure_stops_case_keeps_evidence(browser, tmp_path, site):
     (tmp_path / "screenshots").mkdir()
     res, ev = _run(browser, tmp_path, site, [("buka", "", "/"), ("cek_teks", "", "Tidak Ada Teks Ini"), ("klik", "teks=Layanan", "")])

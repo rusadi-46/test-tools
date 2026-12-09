@@ -74,6 +74,14 @@ def test_frame_evidence_exposed_per_step_but_not_as_attachment(env):
     assert st["images"] == []  # frame bukan lampiran laporan (HTML/XLSX/PDF)
 
 
+def test_video_evidence_exposed_per_case(env):
+    client, sid, suite, tmp = env
+    vid = [{"step_id": "s1", "kind": "video", "path": "videos/A.webm", "note": ""}]
+    eid = _exec(sid, [(suite["A"], "PASSED", [_step(1, "PASSED")], vid)], tmp)
+    c = client.get(f"/api/uat/executions/{eid}/detail").json()["cases"][0]
+    assert c["video"] == "videos/A.webm" and c["steps"][0]["images"] == []
+
+
 def test_report_snapshot_survives_step_edit(env):
     client, sid, suite, tmp = env
     eid = _run1(sid, suite, tmp)

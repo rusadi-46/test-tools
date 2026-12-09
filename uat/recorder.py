@@ -57,8 +57,9 @@ class Recorder:
         cands = ev.get("cands") or []
         if not cands:
             return "", [], True
+        pre = ev.get("frame_prefix", "")  # elemen di dalam iframe: target diawali frame=<css iframe> >>
         best = next((c for c in cands if c["u"]), None)
-        return (best or cands[0])["t"], [c["t"] for c in cands], best is None
+        return pre + (best or cands[0])["t"], [pre + c["t"] for c in cands], best is None
 
     def _path(self, url: str) -> str:
         """Path relatif bila satu origin dengan base_url; selain itu URL penuh."""
@@ -110,9 +111,39 @@ class Recorder:
 
     def attach(self, context, page) -> None:
         """Pasang perekam pada context. Callback hanya memasukkan event; semua logika ada di ingest()."""
-        context.expose_binding("__uatRec", lambda source, payload: self.ingest(payload))
+        def on_event(source, payload):
+            frame = source["frame"]
+            if frame != page.main_frame:
+                prefix = _frame_prefix(frame)
+                if prefix is None:  # iframe sudah lepas dari DOM: event tanpa awalan frame akan salah sasaran, buang
+                    return
+                payload = {**payload, "frame_prefix": prefix}
+            self.ingest(payload)
+        context.expose_binding("__uatRec", on_event)
         context.add_init_script(INJECT)
         page.on("framenavigated", lambda f: self.ingest({"type": "nav", "url": f.url}) if f == page.main_frame else None)
+
+
+_IFRAME_SELECTOR_JS = r"""el => {
+  const q = (v) => v.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  if (el.id) return "iframe#" + CSS.escape(el.id);
+  if (el.getAttribute("name")) return `iframe[name="${q(el.getAttribute("name"))}"]`;
+  if (el.getAttribute("title")) return `iframe[title="${q(el.getAttribute("title"))}"]`;
+  const same = [...el.parentElement.children].filter((e) => e.tagName === "IFRAME");
+  return same.length > 1 ? `iframe:nth-of-type(${same.indexOf(el) + 1})` : "iframe";
+}"""
+
+
+def _frame_prefix(frame) -> str | None:
+    """Rantai selector iframe dari frame utama sampai `frame`: 'frame=iframe#a >> frame=iframe[name="b"] >> '."""
+    parts = []
+    while frame.parent_frame is not None:
+        try:
+            parts.append(frame.frame_element().evaluate(_IFRAME_SELECTOR_JS))
+        except Exception:  # iframe sudah hilang dari DOM
+            return None
+        frame = frame.parent_frame
+    return "".join(f"frame={sel} >> " for sel in reversed(parts))
 
 
 class Busy(Exception):

@@ -17,6 +17,10 @@ PAGES = {
              '<label>Nama <input name="n"></label><label>Kata sandi <input type="password" name="p"></label>'
              '<label>Kota <select name="k"><option>Jakarta</option><option>Bandung</option></select></label>'
              '<label><input type="checkbox" name="s"> Setuju</label><button type="submit">Kirim</button></form>',
+    "/frames": '<title>Frame</title><button id="luar">Luar</button><iframe id="bayar" src="/inner"></iframe>'
+               '<iframe name="b2" srcdoc="<button>Kembar</button>"></iframe>',
+    "/inner": '<title>Dalam</title><label>Kartu <input name="kartu"></label><button>Bayar</button>'
+              '<iframe title="dalam" srcdoc="<button>Terdalam</button>"></iframe>',
     "/done": "<title>Selesai</title><h1>Terima kasih</h1>",
 }
 
@@ -111,6 +115,39 @@ def test_typed_value_is_recorded_without_blur(browser, site):  # noqa: F811
     ctx.close()
     fills = [s for s in rec.snapshot()["steps"] if s["action"] == "fill"]
     assert [f["value"] for f in fills] == ["Siti"]
+
+
+def test_interactions_inside_iframes_are_recorded_and_replay(browser, site):  # noqa: F811
+    rec = Recorder(base_url=site)
+    ctx = browser.new_context()
+    page = ctx.new_page()
+    rec.attach(ctx, page)
+    page.goto(site + "/frames")
+    page.get_by_role("button", name="Luar").click()
+    inner = page.frame_locator("#bayar")
+    inner.get_by_label("Kartu").click()
+    page.keyboard.type("4111")
+    inner.get_by_role("button", name="Bayar", exact=True).click()
+    inner.frame_locator("iframe").get_by_role("button", name="Terdalam").click()
+    page.frame_locator("[name=b2]").get_by_role("button", name="Kembar").click()
+    deadline = time.time() + 5
+    while time.time() < deadline and len([s for s in rec.snapshot()["steps"] if s["action"] != "buka"]) < 5:
+        time.sleep(0.1)
+    ctx.close()
+
+    got = [(s["action"], s["target"], s["value"]) for s in rec.snapshot()["steps"]]
+    assert ("klik", "role=button[name=Luar]", "") in got  # frame utama tidak diberi awalan
+    assert ("fill", "frame=iframe#bayar >> role=textbox[name=Kartu]", "4111") in got
+    assert ("klik", "frame=iframe#bayar >> role=button[name=Bayar]", "") in got
+    assert ("klik", "frame=iframe#bayar >> frame=iframe[title=\"dalam\"] >> role=button[name=Terdalam]", "") in got
+    assert ("klik", "frame=iframe[name=\"b2\"] >> role=button[name=Kembar]", "") in got
+
+    import pathlib, tempfile
+    case = {"id": "c", "code": "IF", "name": "iframe", "steps": [
+        {"id": f"s{i}", "order": i, "action": a_, "target": t, "value": v, "description": ""}
+        for i, (a_, t, v) in enumerate([x for x in got if x[0] != "cek_url"], 1)]}
+    res, _ = runner.run_case(browser, case, runner.RunConfig(step_timeout_ms=4000), site, pathlib.Path(tempfile.mkdtemp()))
+    assert res["status"] == runner.PASSED, [s for s in res["steps"] if s["status"] != "PASSED"]
 
 
 def test_record_real_interaction_then_replay_passes(browser, site, monkeypatch):  # noqa: F811
