@@ -11,15 +11,60 @@ async function uatBlob(path) {
   return URL.createObjectURL(await res.blob());
 }
 
+/* ---------- lightbox gambar: popup di halaman, layar penuh, atau tab baru ---------- */
+const lb = { el: null, url: null, opener: null, live: false };
+function lbClose() {
+  if (!lb.el) return;
+  if (document.fullscreenElement === lb.el) document.exitFullscreen().catch(() => {});
+  lb.el.remove(); URL.revokeObjectURL(lb.url); document.removeEventListener("keydown", lbKey, true);
+  document.body.classList.remove("lb-open");
+  Object.assign(lb, { el: null, url: null, live: false }); lb.opener?.focus?.();
+}
+function lbKey(ev) {
+  if (ev.key !== "Escape") return;
+  ev.stopPropagation();
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});  // Esc pertama keluar dari layar penuh, berikutnya menutup
+  else lbClose();
+}
+/* Salinan blob dibuat sendiri agar tidak ikut dicabut saat preview/halaman asal memperbarui gambarnya. */
+async function uatOpenImage(src, title, { live = false } = {}) {
+  const blob = await (await fetch(src)).blob();
+  if (lb.el) lbSet(blob); else lbOpen(blob, title, live);
+}
+function lbSet(blob) { URL.revokeObjectURL(lb.url); lb.url = URL.createObjectURL(blob); lb.el.querySelector("img").src = lb.url; lb.el.querySelector("[data-lb-tab]").href = lb.url; }
+function lbOpen(blob, title, live) {
+  lb.opener = document.activeElement; lb.url = URL.createObjectURL(blob); lb.live = live;
+  const el = lb.el = document.createElement("div");
+  el.className = "uat-lightbox"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", title || "Gambar");
+  el.innerHTML = `<div class="lb-bar"><span class="lb-title text-truncate">${esc(title || "Gambar")}${live ? ' <span class="badge bg-danger ms-1">live</span>' : ""}</span>
+    <a class="btn btn-sm btn-dark" data-lb-tab href="${lb.url}" target="_blank" rel="noopener"><i class="ti ti-external-link me-1" aria-hidden="true"></i><span class="d-none d-sm-inline">Tab baru</span></a>
+    <button class="btn btn-sm btn-dark" type="button" data-lb-full aria-label="Layar penuh"><i class="ti ti-maximize" aria-hidden="true"></i></button>
+    <button class="btn btn-sm btn-dark" type="button" data-lb-close aria-label="Tutup"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+    <div class="lb-stage"><img alt="${esc(title || "Gambar")}" src="${lb.url}" tabindex="0"></div>`;
+  el.addEventListener("click", (ev) => {
+    if (ev.target.closest("[data-lb-close]") || ev.target.classList.contains("lb-stage")) lbClose();
+    else if (ev.target.closest("[data-lb-full]")) (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()).catch(() => toast("Browser menolak layar penuh", "warning"));
+    else if (ev.target.tagName === "IMG") ev.target.classList.toggle("is-actual");  // klik gambar: pas layar <-> ukuran asli
+  });
+  document.body.append(el); document.body.classList.add("lb-open"); document.addEventListener("keydown", lbKey, true);
+  el.querySelector("[data-lb-close]").focus();
+}
+/* tautan gambar mana pun bertanda a.uat-zoom dibuka di lightbox (Ctrl/Cmd+klik tetap membuka tab baru) */
+document.addEventListener("click", guard(async (ev) => {
+  const a = ev.target.closest("a.uat-zoom"); if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+  ev.preventDefault(); await uatOpenImage(a.href, a.dataset.title || a.querySelector("img")?.alt);
+}));
+
 /* ---------- mulai execution (dari halaman Test Suites) ---------- */
 window.uatRun = guard(async (caseIds, suiteId) => {
   const sid = suiteId || us.suite?.id;
   if (!sid) throw new Error("pilih suite dulu");
   if (caseIds && !caseIds.length) throw new Error("tidak ada test case untuk dijalankan");
-  if (!caseIds && !confirm(`Jalankan semua ${us.suite.cases.length} test case di browser?`)) return;
+  const url = us.projects.find((p) => p.id === us.suite?.project_id)?.base_url || "(tanpa URL dasar)";
+  if (!caseIds && !confirm(`Jalankan semua ${us.suite.cases.length} test case di browser?\n\nProject: ${us.suite.project}\nURL diuji: ${url}`)) return;
   const body = { suite_id: sid, case_ids: caseIds, headed: $("uatHeaded").checked, screenshots: $("uatShotMode").value };
   const r = await uatFetch("/executions", { method: "POST", json: body });
-  localStorage.setItem("uatLastExec", r.execution_id);
+  lvAttach(r.execution_id);  // halaman Live langsung memantau run baru, bukan execution lama yang masih terpasang
   location.hash = "#uat-live";
 });
 
@@ -93,11 +138,22 @@ function lvRender() {
       <div class="uat-title">${esc(c.name || "(tanpa nama)")}</div><div class="lv-bar"><i style="width:${pct}%"></i></div></button>`;
   }).join("");
   lvRenderSteps();
+  if (lv.follow) {  // daftar case dan step ikut menggulir ke yang sedang berjalan
+    lvScrollInside($("lvCases"), $("lvCases").querySelector(".active"));
+    lvScrollInside($("lvSteps"), $("lvSteps").querySelector(".lv-running"));
+  }
   const join = (a) => a.slice(-300).join("\n");
   const stick = (el, text) => { const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 8; el.textContent = text; if (atEnd) el.scrollTop = el.scrollHeight; };
   stick($("lvLog"), join(ex.logs)); stick($("lvCon"), join(ex.con) || "Tidak ada error console."); stick($("lvNet"), join(ex.net) || "Tidak ada kegagalan jaringan.");
   $("lvCntCon").textContent = ex.con.length; $("lvCntNet").textContent = ex.net.length;
   $("lvTime").innerHTML = [...ex.cases.values()].filter((c) => c.durMs).map((c) => `<tr><td>${esc(c.code)} ${lvBadge(c.status)}</td><td class="text-end">${c.steps.length}</td><td class="text-end">${lvDur(c.durMs)}</td></tr>`).join("") || '<tr><td colspan="3" class="text-muted">Belum ada case yang selesai.</td></tr>';
+}
+/* Gulir hanya di dalam kontainer (bukan seluruh halaman) agar tidak mengganggu pengguna yang sedang membaca bagian lain. */
+function lvScrollInside(box, el) {
+  if (!box || !el || box.scrollHeight <= box.clientHeight) return;
+  const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.top < b.top) box.scrollTop -= b.top - r.top + 8;
+  else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom + 8;
 }
 function lvRenderSteps() {
   const c = lv.ex?.cases.get(lv.sel);
@@ -122,19 +178,29 @@ async function lvPreview() {
   try {
     const url = await uatBlob(`/executions/${lv.ex.id}/files/live.jpg?v=${seq}`);
     if (lv.previewUrl) URL.revokeObjectURL(lv.previewUrl);
-    lv.previewUrl = url; $("lvPreview").innerHTML = `<img alt="Screenshot browser terakhir" src="${url}">`;
+    lv.previewUrl = url; $("lvPreview").innerHTML = `<a class="uat-zoom" href="${url}" data-title="Browser: ${esc(lv.ex.suite)}" aria-label="Perbesar screenshot browser" title="Klik untuk memperbesar"><img alt="Screenshot browser terakhir" src="${url}"><span class="lv-zoom-hint"><i class="ti ti-arrows-maximize" aria-hidden="true"></i> Perbesar</span></a>`;
+    if (lb.live && lb.el) lbSet(await (await fetch(url)).blob());  // lightbox yang terbuka ikut menampilkan frame terbaru
   } catch { /* preview opsional; step berikutnya mencoba lagi */ }
 }
 
 /* ---------- polling ---------- */
+/* Pantau execution `id` dari awal: buang state execution sebelumnya. */
+function lvAttach(id) {
+  Object.assign(lv, { id, since: 0, ex: null, previewSeq: 0, follow: true, sel: null });
+  localStorage.setItem("uatLastExec", id);
+}
 async function lvPoll() {
   if (!lv.active) return;
   let delay = 1000;
   try {
-    if (!lv.id) {
+    // Belum ada yang dipantau, atau yang dipantau sudah selesai: cek apakah ada execution aktif lain (mis. baru dijalankan).
+    if (!lv.id || (lv.ex && LV_TERMINAL.includes(lv.ex.status))) {
       const a = await uatFetch("/executions/active");
-      lv.id = a.execution_id || localStorage.getItem("uatLastExec");
-      if (!lv.id) { lvRender(); delay = 3000; }
+      if (a.execution_id && a.execution_id !== lv.id) { lvAttach(a.execution_id); lvRender(); }
+      else if (!lv.id) {
+        lv.id = localStorage.getItem("uatLastExec");
+        if (!lv.id) { lvRender(); delay = 3000; }
+      }
     }
     if (lv.id) {
       const d = await uatFetch(`/executions/${lv.id}/live?since=${lv.since}`);
@@ -154,7 +220,7 @@ window.uatLiveShow = (on) => {
   lvRender(); lvPoll();
   lv.tick = setInterval(() => { if (lv.ex && !LV_TERMINAL.includes(lv.ex.status)) lvElapsed(); }, 1000);
 };
-function lvSwitchTo(id) { lv.id = id; lv.since = 0; lv.ex = null; lv.previewSeq = 0; localStorage.setItem("uatLastExec", id); clearTimeout(lv.timer); lvPoll(); }
+function lvSwitchTo(id) { lvAttach(id); clearTimeout(lv.timer); lvPoll(); }
 
 /* ---------- kontrol ---------- */
 const lvOp = (op) => guard(async () => { await uatFetch(`/executions/${lv.ex.id}/${op}`, { method: "POST" }); clearTimeout(lv.timer); lvPoll(); });
@@ -167,7 +233,13 @@ $("lvRetry").addEventListener("click", guard(async () => {
   lvSwitchTo(r.execution_id);
 }));
 $("lvCases").addEventListener("click", (ev) => { const b = ev.target.closest("[data-lv-case]"); if (b) { lv.sel = b.dataset.lvCase; lv.follow = false; lvRender(); } });
+$("lvPreview").addEventListener("click", guard(async (ev) => {  // preview browser: lightbox yang mengikuti frame terbaru
+  const a = ev.target.closest("a.uat-zoom"); if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+  ev.preventDefault(); ev.stopPropagation();
+  await uatOpenImage(a.href, a.dataset.title, { live: !LV_TERMINAL.includes(lv.ex?.status) });
+}));
 $("lvSteps").addEventListener("click", guard(async (ev) => {
   const b = ev.target.closest("[data-lv-shot]"); if (!b) return;
-  window.open(await uatBlob(`/executions/${lv.ex.id}/files/${b.dataset.lvShot}`), "_blank", "noopener");
+  const url = await uatBlob(`/executions/${lv.ex.id}/files/${b.dataset.lvShot}`);
+  try { await uatOpenImage(url, `Screenshot · ${lv.ex.suite}`); } finally { URL.revokeObjectURL(url); }
 }));

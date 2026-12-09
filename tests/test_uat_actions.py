@@ -18,7 +18,7 @@ PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4
 
 LAB = """<title>Lab Aksi</title><h1>Lab Aksi</h1>
 <a href="/page2">Ke Halaman Dua</a> <a href="/tab2" target="_blank">Tab Baru</a>
-<button id="btn" onclick="out.textContent='diklik'">Klik Saya</button>
+<button id="btn" class="tombol primer" data-target="kirim" onclick="out.textContent='diklik'">Klik Saya</button>
 <div id="dbl" ondblclick="out.textContent='dobel'" style="padding:8px;border:1px solid">Klik Ganda</div>
 <p id="out" data-testid="hasil">awal</p>
 <label>Nama <input id="nm" placeholder="Nama lengkap"></label>
@@ -157,7 +157,7 @@ OK = {
 
 # Skenario yang HARUS gagal: (steps, potongan pesan error). Aksi yang tidak punya mode gagal bermakna dikecualikan di NO_FAIL.
 BAD = {
-    "buka": [([S("buka", "", "javascript:alert(1)")], "http/https"), ([S("buka", "", "file:///etc/passwd")], "http/https"), ([S("buka", "", " ")], "kosong")],
+    "buka": [([S("buka", "", "javascript:alert(1)")], "http/https"), ([S("buka", "", "file:///etc/passwd")], "http/https"), ([S("buka", "", " ")], "wajib diisi")],
     "navigate": [([S("navigate", "", "ftp://x")], "http/https")],
     "klik": [([S("klik", "css=#tidak-ada")], "Timeout"), ([S("klik", "")], "target kosong")],
     "double_click": [([S("double_click", "css=#tidak-ada")], "Timeout")],
@@ -261,3 +261,99 @@ def test_failed_step_marks_rest_skipped_and_screenshots(run):
 def test_notes_returned_by_actions_are_recorded(run):
     res, _ = run([S("cek_screenshot", "css=#btn", "catatan")])
     assert "baseline 'catatan' dibuat" in res["steps"][1]["note"]
+
+
+@pytest.mark.parametrize("target,expected", [
+    ("role=button[name=Klik Saya]", 1),
+    ('role=button[name="Klik Saya"]', 1),               # nama boleh dikutip
+    ("role=button[data-target]", 1),                    # atribut HTML sebagai filter
+    ("role=button[data-target=kirim]", 1),
+    ('role=button[data-target="kirim"]', 1),
+    ("role=button[name=Klik Saya][data-target]", 1),    # gabungan nama + atribut
+    ("role=button[data-target=lain]", 0),               # atribut ada tapi nilainya beda
+    ("role=button.tombol", 1),                          # class tanpa id
+    ("role=button.tombol.primer", 1),
+    ("role=button[class=tombol primer]", 1),
+    ("role=button[class=tidak-ada]", 0),
+    ("role=button#btn", 1),
+    ("role=button[id=btn]", 1),
+    ("role=button.tombol[name=Klik Saya]", 1),
+    ("role=button[disabled]", 0),                       # status aksesibilitas
+    ("role=link", 2),
+])
+def test_role_locator_accepts_name_state_and_attribute_filters(browser, site, target, expected):
+    page = browser.new_page()
+    page.goto(site + "/lab")
+    assert locate(page, target, first=False).count() == expected
+    page.close()
+
+
+@pytest.mark.parametrize("bad", ["role=button[name", "role=button]", "role=button[]", "role=button[1abc]", "role=button name=x", "role=[name=x]"])
+def test_role_locator_rejects_malformed_with_clear_message(browser, site, bad):
+    from uat.actions import ActionError
+    page = browser.new_page()
+    page.goto(site + "/lab")
+    with pytest.raises(ActionError, match="format role tidak valid"):
+        locate(page, bad)
+    page.close()
+
+
+def test_klik_with_role_attribute_target_works_end_to_end(run):
+    res, _ = run([S("klik", "role=button[data-target]"), S("cek_teks", "css=#out", "diklik")])
+    assert res["status"] == runner.PASSED
+
+
+# ---------- variasi penulisan yang lazim di script Excel ----------
+VARIANTS_OK = [
+    ("Teks=Klik Saya", "klik", "Teks=Klik Saya", ""), ("ROLE=Button[name=Klik Saya]", "klik", "ROLE=Button[name=Klik Saya]", ""),
+    ("CSS=#btn", "klik", "CSS=#btn", ""), ("spasi di sekitar target", "klik", "  css=#btn  ", ""),
+    ("spasi di sekitar =", "klik", "css = #btn", ""), ("teks = ...", "klik", "teks = Klik Saya", ""),
+    ("xpath tanpa awalan", "klik", "//button[@id='btn']", ""), ("xpath berkurung", "klik", "(//button)[1]", ""),
+    ("id=", "klik", "id=btn", ""), ("name=", "fill", "name=req", "x"), ("class=", "klik", "class=tombol", ""),
+    ("class= banyak", "klik", "class=tombol primer", ""), ("css tanpa awalan", "klik", "button.tombol", ""),
+    ("press huruf kecil", "press", "css=#keys", "enter"), ("press kapital", "press", "css=#keys", "ENTER"),
+    ("press kombinasi", "press", "css=#keys", "ctrl+a"), ("scroll Bottom", "scroll", "", "Bottom"), ("scroll ' bottom '", "scroll", "", " bottom "),
+    ("scroll px", "scroll", "", "300px"), ("wait ms", "wait", "", "100ms"), ("wait detik", "wait", "", "1s"),
+    ("wait NetworkIdle", "wait", "", "NetworkIdle"), ("wait spasi", "wait", "", " 50 "),
+    ("status '200 OK'", "cek_status_http", "", "200 OK"), ("status ' 200 '", "cek_status_http", "", " 200 "),
+    ("validasi kapital", "validasi_form", "css=#f1", "INVALID"), ("cek_element spasi", "cek_element", "css=#btn", " 1 "),
+    ("atribut dengan spasi", "cek_attribute", "teks=Ke Halaman Dua", "href = /page2"), ("atribut dikutip", "cek_attribute", "teks=Ke Halaman Dua", 'href="/page2"'),
+    ("cek_url URL penuh", "cek_url", "", "{site}/lab"), ("buka URL penuh", "buka", "", "{site}/page2"), ("buka dengan query", "buka", "", "/lab?x=1"),
+    ("buka spasi", "buka", "", " /page2 "), ("cek_teks spasi", "cek_teks", "", " Lab Aksi "), ("cek_title tak peka huruf", "cek_title", "", "lab aksi"),
+    ("cek_teks tak peka huruf", "cek_teks", "", "LAB AKSI"), ("responsive X kapital", "cek_responsive", "", "375X800"),
+    ("responsive dengan spasi", "cek_responsive", "", "375x800, 768x1024"), ("upload spasi", "upload_file", "label=Berkas", " ktp.png "),
+    ("isi_form JSON multibaris", "isi_form", "", '{\n "label=Nama": "Ani"\n}'),
+]
+
+
+@pytest.mark.parametrize("desc,action,target,value", VARIANTS_OK, ids=[v[0] for v in VARIANTS_OK])
+def test_common_spreadsheet_variants_work(run, site, desc, action, target, value):
+    res, _ = run([S(action, target, value.replace("{site}", site))])
+    bad = [(s["action"], s["error"]) for s in res["steps"] if s["status"] != "PASSED"]
+    assert res["status"] == runner.PASSED, bad
+
+
+def test_missing_required_field_gives_clear_message_not_timeout(run):
+    res, _ = run([S("select", "label=Kota", "")])
+    err = next(s["error"] for s in res["steps"] if s["status"] == "FAILED")
+    assert "Nilai wajib diisi untuk aksi 'select'" in err
+    res, _ = run([S("klik", "", "")])
+    assert "target kosong" in next(s["error"] for s in res["steps"] if s["status"] == "FAILED")
+
+
+@pytest.mark.parametrize("raw,canon", [("Klik", "klik"), ("KLIK", "klik"), (" klik ", "klik"), ("click", "klik"), ("open", "buka"), ("goto", "buka"),
+    ("isi", "fill"), ("ketik", "type"), ("pilih", "select"), ("centang", "check"), ("tekan", "press"), ("tunggu", "wait"), ("verify_text", "cek_teks"),
+    ("tampil", "cek_visible"), ("submit", "submit_form"), ("double click", "double_click"), ("double-click", "double_click"), ("Cek URL", "cek_url"),
+    ("tutup modal", "close_modal"), ("ganti tab", "switch_tab")])
+def test_action_name_normalization(raw, canon):
+    from uat.catalog import is_known, normalize_action
+    assert normalize_action(raw) == canon and is_known(canon)
+
+
+@pytest.mark.parametrize("bad,msg", [("200 OK", None), ("abc", "kode HTTP"), ("", "wajib diisi")])
+def test_status_value_parsing(run, bad, msg):
+    res, _ = run([S("cek_status_http", "", bad)])
+    if msg is None:
+        assert res["status"] == runner.PASSED
+    else:
+        assert msg in next(s["error"] for s in res["steps"] if s["status"] == "FAILED")

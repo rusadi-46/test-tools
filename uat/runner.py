@@ -18,7 +18,7 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Playwright, sync_playwright
 
 from . import store
-from .actions import REGISTRY, ActionError, Session
+from .actions import REGISTRY, ActionError, Session, run_action
 from .catalog import ACTIONS
 
 log = logging.getLogger("uat.runner")
@@ -155,7 +155,7 @@ def run_case(browser, case: dict, cfg: RunConfig, base_url: str, evidence_dir: P
             t0 = time.monotonic()
             try:
                 sess.tag = f"{_slug(case['code'])}-{st['order']:03d}"
-                row["note"] = REGISTRY[st["action"]](sess, st["target"], st["value"]) or ""
+                row["note"] = run_action(sess, st["action"], st["target"], st["value"]) or ""
                 row["status"] = PASSED
                 executed += 1
             except (ActionError, AssertionError, PlaywrightError) as exc:

@@ -139,19 +139,35 @@ document.addEventListener("click", guard(async (ev) => {
 const US_LIMIT = 200;
 const usReady = (c) => c.steps.length > 0 && c.steps.every((s) => s.implemented);
 
+const usProject = () => us.projects.find((p) => p.id === $("uatProjectSel").value);
+function usFillSuites(keepId) {
+  const p = usProject(), sel = $("uatSuiteSel");
+  sel.innerHTML = p?.suites.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} (${s.cases})</option>`).join("") || '<option value="">Belum ada suite — impor Excel dulu</option>';
+  if (keepId && [...sel.options].some((o) => o.value === keepId)) sel.value = keepId;
+}
+/* URL yang dipakai runner = URL dasar project. Ditampilkan mencolok; localhost diberi peringatan karena sering salah project. */
+function usShowUrl() {
+  const url = usProject()?.base_url || "", box = $("uatUrl");
+  const local = /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(url);
+  box.className = "uat-url" + (!url ? " is-empty" : local ? " is-local" : "");
+  box.innerHTML = url ? `<i class="ti ${local ? "ti-alert-triangle" : "ti-world"}" aria-hidden="true"></i><span class="text-break">${esc(url)}</span>${local ? '<span class="small ms-2">alamat lokal: pastikan memang ini yang diuji</span>' : ""}`
+    : '<i class="ti ti-alert-circle" aria-hidden="true"></i><span>Project belum punya URL dasar; step dengan path relatif akan gagal.</span>';
+}
 async function usEnsure() {
   if (!us.actions.length) us.actions = await uatFetch("/actions");
   await flowsLoad();
-  us.projects = await uatFetch("/projects");
-  const sel = $("uatSuiteSel"), cur = sel.value;
-  sel.innerHTML = us.projects.flatMap((p) => p.suites.map((s) => `<option value="${esc(s.id)}">${esc(p.name)} · ${esc(s.name)} (${s.cases})</option>`)).join("") || '<option value="">Belum ada suite — impor Excel dulu</option>';
-  if (cur && [...sel.options].some((o) => o.value === cur)) sel.value = cur;
+  us.projects = (await uatFetch("/projects")).filter((p) => p.suites.length);
+  const psel = $("uatProjectSel"), curP = psel.value || localStorage.getItem("uatProject");
+  psel.innerHTML = us.projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${p.suites.length} suite)</option>`).join("");
+  if (curP && [...psel.options].some((o) => o.value === curP)) psel.value = curP;
+  $("uatProjectCol").hidden = us.projects.length < 2;  // satu project: tidak perlu dipilih
+  usFillSuites($("uatSuiteSel").value || localStorage.getItem("uatSuite")); usShowUrl();
 }
 const usLoadSuite = guard(async () => {
   const id = $("uatSuiteSel").value;
-  $("uatRunCmd").value = id ? `python -m uat run ${id}` : "";
-  us.suite = id ? await uatFetch(`/suites/${id}`) : null; us.caseId = null; us.steps = [];
-  usRenderList(); usRenderEditor();
+  localStorage.setItem("uatProject", $("uatProjectSel").value); localStorage.setItem("uatSuite", id);
+  us.suite = id ? await uatFetch(`/suites/${id}`) : null; us.caseId = null; us.steps = []; us.dirty = false;
+  usShowUrl(); usRenderList(); usRenderEditor();
 });
 function usRenderList() {
   const q = $("uatSearch").value.trim().toLowerCase(), f = $("uatFilter").value;
@@ -235,7 +251,20 @@ const usSync = (el) => {
   if (el.dataset.f) { st[el.dataset.f] = el.value; us.dirty = true; $("usDirty")?.removeAttribute("hidden"); }
   return st;
 };
-$("uatSuiteSel").addEventListener("change", usLoadSuite);
+/* pindah project/suite saat step belum disimpan: minta konfirmasi, kembalikan pilihan bila dibatalkan */
+const usGuardSwitch = (fn) => () => {
+  if (us.dirty && !confirm("Ada perubahan step yang belum disimpan. Buang perubahan dan pindah?")) {
+    if (us.suite) { $("uatProjectSel").value = us.suite.project_id; usFillSuites(us.suite.id); usShowUrl(); }
+    return;
+  }
+  fn();
+};
+$("uatProjectSel").addEventListener("change", usGuardSwitch(() => { usFillSuites(); usLoadSuite(); }));
+$("uatSuiteSel").addEventListener("change", usGuardSwitch(usLoadSuite));
+$("uatCopyCmd").addEventListener("click", guard(async () => {
+  if (!us.suite) throw new Error("pilih suite dulu");
+  await navigator.clipboard.writeText(`python -m uat run ${us.suite.id}`); toast("Perintah CLI disalin", "success");
+}));
 $("uatRunAll").addEventListener("click", () => uatRun(null));
 $("uatRunShown").addEventListener("click", () => uatRun(us.shown.map((c) => c.id)));
 $("uatSearch").addEventListener("input", usRenderList);

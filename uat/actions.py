@@ -60,8 +60,69 @@ def action(name: str):
 
 
 # ---------- helper ----------
-_LOC = re.compile(r"^(teks|text|role|label|placeholder|testid|alt|css|xpath)=(.*)$", re.S)
-_ROLE = re.compile(r"^([\w-]+)(?:\[name=(.*)\])?$", re.S)
+_LOC = re.compile(r"^(teks|text|role|label|placeholder|testid|alt|css|xpath|id|name|class)\s*=\s*(.*)$", re.S | re.I)
+_ROLE_HEAD = re.compile(r"^([\w-]+)((?:[.#][\w-]+)*)(.*)$", re.S)  # peran + .class/#id opsional + [filter]
+_ROLE_FLAGS = {"checked", "disabled", "expanded", "pressed", "selected"}  # status aksesibilitas bawaan Playwright
+_CSS_ATTR = re.compile(r"^[A-Za-z_][\w:.-]*(?:[~|^$*]?=.+)?$", re.S)
+
+
+def _bracket_groups(text: str) -> list[str] | None:
+    """Pecah '[a][b=[1]]' jadi ['a', 'b=[1]'] dengan menghitung kurung bersarang; None bila tidak seimbang."""
+    out, depth, start = [], 0, 0
+    for i, ch in enumerate(text):
+        if ch == "[":
+            if depth == 0:
+                start = i + 1
+            depth += 1
+        elif ch == "]":
+            depth -= 1
+            if depth < 0:
+                return None
+            if depth == 0:
+                out.append(text[start:i])
+        elif depth == 0:
+            return None
+    return out if depth == 0 else None
+
+
+def _css_str(v: str) -> str:
+    return v.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _unquote(v: str) -> str:
+    v = v.strip()
+    return v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'" else v
+
+
+def _role_locator(page: Page, rest: str) -> Locator:
+    """role=button[name=Simpan]; juga [name="Simpan"], status ([disabled], [checked], [level=2]), class/id
+    (role=button.btn-primary, role=button#kirim, role=button[class=btn-primary]) dan atribut HTML apa pun
+    sebagai filter pada elemen yang sama: role=button[data-target], role=button[name=Simpan][type=submit]."""
+    head = _ROLE_HEAD.match(rest)
+    groups = _bracket_groups(head.group(3)) if head else None
+    if groups is None:
+        raise ActionError(f"format role tidak valid: '{rest}' (contoh: role=button[name=Simpan])")
+    kwargs: dict = {}
+    css = head.group(2)  # role=button.btn-primary / role=button#kirim: filter CSS pada elemen yang sama
+    for g in groups:
+        key, _, val = g.partition("=")
+        key = key.strip()
+        if key == "name" and _ == "=":
+            kwargs["name"] = _unquote(val)
+        elif key in _ROLE_FLAGS:
+            kwargs[key] = _unquote(val).lower() != "false" if val else True
+        elif key == "level" and val.strip().isdigit():
+            kwargs["level"] = int(val)
+        elif key == "class" and val.strip():
+            css += "".join("." + c for c in _unquote(val).split())  # [class=btn btn-primary] = punya kedua class (tidak harus persis)
+        elif key == "id" and val.strip():
+            css += "#" + _unquote(val)
+        elif _CSS_ATTR.match(g.strip()):
+            css += f"[{g.strip()}]"
+        else:
+            raise ActionError(f"format role tidak valid: '[{g}]' (contoh: role=button[name=Simpan] atau role=button[data-target])")
+    loc = page.get_by_role(head.group(1), **kwargs)
+    return loc.and_(page.locator(css)) if css else loc
 
 
 def locate(page: Page, target: str, first: bool = True) -> Locator:
@@ -72,16 +133,14 @@ def locate(page: Page, target: str, first: bool = True) -> Locator:
         raise ActionError("target kosong")
     m = _LOC.match(t)
     if not m:
-        loc = page.locator(t)
+        # XPath tanpa awalan ("//button", "(//a)[2]") lazim di script Excel; CSS tidak pernah diawali "/" atau "(/"
+        loc = page.locator("xpath=" + t) if t.startswith(("//", "(//")) else page.locator(t)
     else:
-        kind, rest = m.group(1), m.group(2).strip()
+        kind, rest = m.group(1).lower(), m.group(2).strip()
         if kind in ("teks", "text"):
             loc = page.get_by_text(rest)
         elif kind == "role":
-            rm = _ROLE.match(rest)
-            if not rm:
-                raise ActionError(f"format role tidak valid: '{rest}' (contoh: role=button[name=Simpan])")
-            loc = page.get_by_role(rm.group(1), name=rm.group(2)) if rm.group(2) else page.get_by_role(rm.group(1))
+            loc = _role_locator(page, rest)
         elif kind == "label":
             loc = page.get_by_label(rest)
         elif kind == "placeholder":
@@ -92,6 +151,10 @@ def locate(page: Page, target: str, first: bool = True) -> Locator:
             loc = page.get_by_alt_text(rest)
         elif kind == "xpath":
             loc = page.locator("xpath=" + rest)
+        elif kind in ("id", "name"):
+            loc = page.locator(f'[{kind}="{_css_str(rest)}"]')
+        elif kind == "class":  # class=btn btn-primary: elemen yang punya semua class itu
+            loc = page.locator("".join(f'[class~="{_css_str(c)}"]' for c in rest.split()) or "*")
         else:
             loc = page.locator(rest)
     return loc.first if first else loc
@@ -199,6 +262,17 @@ def _type(s, target, value):
     locate(s.page, target).press_sequentially(expand_env(value), timeout=s.timeout_ms)
 
 
+def run_action(sess: Session, name: str, target: str, value: str):
+    """Jalankan aksi terdaftar. Field wajib yang kosong (mis. dari Excel yang belum lengkap) ditolak dengan pesan jelas,
+    bukan dibiarkan menunggu Timeout."""
+    spec = ACTIONS[name]
+    if "target" in spec.requires and not target.strip():
+        raise ActionError(f"target kosong: aksi '{name}' butuh Target")
+    if "value" in spec.requires and not value.strip():
+        raise ActionError(f"Nilai wajib diisi untuk aksi '{name}'")
+    return REGISTRY[name](sess, target, value)
+
+
 @action("select")
 def _select(s, target, value):
     locate(s.page, target).select_option(value, timeout=s.timeout_ms)
@@ -219,13 +293,25 @@ def _hover(s, target, value):
     locate(s.page, target).hover(timeout=s.timeout_ms)
 
 
+_KEYS = {k.lower(): k for k in (
+    "Enter", "Escape", "Tab", "Backspace", "Delete", "Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+    "Home", "End", "PageUp", "PageDown", "Insert", "Control", "Shift", "Alt", "Meta", "ControlOrMeta",
+    *[f"F{i}" for i in range(1, 13)])}
+_KEYS.update({"esc": "Escape", "return": "Enter", "ctrl": "Control", "cmd": "Meta", "del": "Delete", "spasi": "Space"})
+
+
+def _key(value: str) -> str:
+    """'enter' / 'ENTER' / 'ctrl+a' -> nama tombol Playwright (peka huruf besar/kecil). Huruf tunggal dibiarkan: 'a' beda dengan 'A'."""
+    return "+".join(_KEYS.get(p.strip().lower(), p.strip()) for p in value.strip().split("+") if p.strip())
+
+
 @action("press")
 def _press(s, target, value):
-    _need(value, "Nilai (nama tombol, mis. Enter)")
+    key = _key(_need(value, "Nilai (nama tombol, mis. Enter)"))
     if target.strip():
-        locate(s.page, target).press(value, timeout=s.timeout_ms)
+        locate(s.page, target).press(key, timeout=s.timeout_ms)
     else:
-        s.page.keyboard.press(value)
+        s.page.keyboard.press(key)
 
 
 @action("scroll")
@@ -238,8 +324,8 @@ def _scroll(s, target, value):
         s.page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
     elif v == "top":
         s.page.evaluate("window.scrollTo(0, 0)")
-    elif re.fullmatch(r"-?\d+", v):
-        s.page.evaluate("y => window.scrollBy(0, y)", int(v))
+    elif re.fullmatch(r"-?\d+(px)?", v):
+        s.page.evaluate("y => window.scrollBy(0, y)", int(v.removesuffix("px")))
     else:
         raise ActionError("Nilai scroll: top, bottom, atau jumlah piksel")
 
@@ -289,7 +375,7 @@ def _cek_hid(s, target, value):
 
 @action("cek_title")
 def _cek_title(s, target, value):
-    expect(s.page).to_have_title(re.compile(re.escape(_need(value, "Nilai (judul)"))), timeout=s.timeout_ms)
+    expect(s.page).to_have_title(re.compile(re.escape(_need(value, "Nilai (judul)").strip()), re.I), timeout=s.timeout_ms)
 
 
 @action("cek_screenshot")
@@ -329,7 +415,7 @@ def _cek_screenshot(s, target, value):
 def _cek_attr(s, target, value):
     name, sep, expected = _need(value, "Nilai (nama=nilai)").partition("=")
     loc = locate(s.page, target)
-    expect(loc).to_have_attribute(name.strip(), expected if sep else re.compile(".*"), timeout=s.timeout_ms)
+    expect(loc).to_have_attribute(name.strip(), _unquote(expected) if sep else re.compile(".*"), timeout=s.timeout_ms)
 
 
 @action("cek_gambar")
@@ -348,8 +434,11 @@ def _cek_img(s, target, value):
 def _cek_status(s, target, value):
     if s.last_status is None:
         raise ActionError("belum ada navigasi yang mencatat status HTTP")
-    if str(s.last_status) != value.strip():
-        raise ActionError(f"status HTTP {s.last_status}, diharapkan {value.strip()}")
+    m = re.match(r"\s*(\d{3})\b", value)  # "200" atau "200 OK"
+    if not m:
+        raise ActionError("Nilai cek_status_http harus kode HTTP, mis. 200")
+    if s.last_status != int(m.group(1)):
+        raise ActionError(f"status HTTP {s.last_status}, diharapkan {m.group(1)}")
 
 
 @action("cek_console")
@@ -374,7 +463,7 @@ def _cek_resp(s, target, value):
     bad = []
     try:
         for vp in (value.strip() or DEFAULT_VIEWPORTS).split(","):
-            m = re.fullmatch(r"\s*(\d{2,5})x(\d{2,5})\s*", vp)
+            m = re.fullmatch(r"\s*(\d{2,5})[xX](\d{2,5})\s*", vp)
             if not m:
                 raise ActionError(f"viewport tidak valid: '{vp}' (contoh 375x800)")
             s.page.set_viewport_size({"width": int(m.group(1)), "height": int(m.group(2))})
@@ -440,10 +529,11 @@ def _wait(s, target, value):
         locate(s.page, target).wait_for(state="visible", timeout=s.timeout_ms)
     elif v == "networkidle":
         s.page.wait_for_load_state("networkidle", timeout=s.timeout_ms)
-    elif v.isdigit():
-        s.page.wait_for_timeout(min(int(v), MAX_WAIT_MS))
+    elif m := re.fullmatch(r"(\d+)\s*(ms|s|detik)?", v):  # 1500, 1500ms, 2s
+        ms = int(m.group(1)) * (1000 if m.group(2) in ("s", "detik") else 1)
+        s.page.wait_for_timeout(min(ms, MAX_WAIT_MS))
     else:
-        raise ActionError("wait butuh Target (tunggu elemen), Nilai networkidle, atau milidetik")
+        raise ActionError("wait butuh Target (tunggu elemen), Nilai networkidle, atau durasi (1500, 1500ms, 2s)")
 
 
 @action("switch_tab")

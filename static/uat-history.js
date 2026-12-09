@@ -64,7 +64,7 @@ const uhVisual = guard(async (stepId) => {
   const load = async (path) => { try { return await uatBlob(path); } catch { return null; } };
   const [base, act, dif] = await Promise.all([load(`/baselines/${uh.detail.project_id}/${encodeURIComponent(name)}/image`),
     load(`/executions/${uh.detail.id}/files/${actual.path}`), diff ? load(`/executions/${uh.detail.id}/files/${diff.path}`) : null]);
-  const fig = (label, url, empty) => `<figure class="uh-fig"><figcaption>${label}</figcaption>${url ? `<a href="${url}" target="_blank" rel="noopener"><img alt="${label}: ${esc(name)}" src="${url}"></a>` : `<div class="uh-fig-empty">${empty}</div>`}</figure>`;
+  const fig = (label, url, empty) => `<figure class="uh-fig"><figcaption>${label}</figcaption>${url ? `<a class="uat-zoom" href="${url}" data-title="${label}: ${esc(name)}" target="_blank" rel="noopener"><img alt="${label}: ${esc(name)}" src="${url}"></a>` : `<div class="uh-fig-empty">${empty}</div>`}</figure>`;
   cell.innerHTML = `<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><b>Baseline “${esc(name)}”</b>
       <button type="button" class="btn btn-primary btn-sm ms-auto" data-uh-approve="${esc(stepId)}"><i class="ti ti-check me-1" aria-hidden="true"></i>Jadikan baseline baru</button></div>
     <div class="uh-figs">${fig("Baseline", base, "Baseline tidak ada")}${fig("Actual", act, "Gambar tidak ditemukan")}${fig("Selisih", dif, "Tidak ada diff (ukuran berbeda)")}</div>
@@ -117,7 +117,8 @@ $("uhCases").addEventListener("click", (ev) => {
 });
 $("uhCases").addEventListener("click", guard(async (ev) => {
   const b = ev.target.closest("[data-uh-shot]"); if (!b) return;
-  window.open(await uatBlob(`/executions/${uh.detail.id}/files/${b.dataset.uhShot}`), "_blank", "noopener");
+  const url = await uatBlob(`/executions/${uh.detail.id}/files/${b.dataset.uhShot}`);
+  try { await uatOpenImage(url, `Screenshot · ${uh.detail.suite}`); } finally { URL.revokeObjectURL(url); }
 }));
 window.uatHistoryLoad = async () => {
   await uhLoadList();

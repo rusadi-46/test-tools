@@ -31,7 +31,7 @@ _SPECS = (
         "validation",
         ("cek_url", ("value",)), ("cek_teks", ("value",)), ("cek_element", ("target",)),
         ("cek_visible", ("target",)), ("cek_hidden", ("target",)), ("cek_title", ("value",)),
-        ("cek_attribute", ("target", "value")), ("cek_gambar", ("target",)),
+        ("cek_attribute", ("target", "value")), ("cek_gambar", ()),
         ("cek_status_http", ("value",)), ("cek_console", ()), ("cek_responsive", ()), ("cek_screenshot", ("value",)),
     )
     + _s("form", ("isi_form", ("value",)), ("submit_form", ()), ("validasi_form", ()))
