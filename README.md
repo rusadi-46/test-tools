@@ -25,6 +25,32 @@ Aplikasi stress test berbasis [Locust](https://docs.locust.io) dengan UI web ber
 
 Setiap halaman punya URL sendiri (`#run`, `#scenario-form`, `#scenario-yaml`, `#history`, `#connections`, `#watch`, `#checks`, `#guide`).
 
+## UAT Otomasi (Excel → Playwright)
+
+Fitur terpisah dari uji beban, ada di package `uat/` dan menu **UAT Otomasi**. Memakai Playwright + Google Chrome (`UAT_BROWSER_CHANNEL`, default `chrome`; jatuh ke Chromium bila tidak ada). Instal: `pip install -r requirements.txt` lalu `playwright install chromium` bila Chrome tidak terpasang.
+
+| Menu | Fungsi |
+|---|---|
+| Ringkasan UAT | Alur kerja 4 langkah dengan langkah berikutnya disorot, statistik case siap vs belum, dan eksekusi terakhir |
+| Impor UAT Script | Unggah `.xlsx`. Format dikenali per sheet: kolom **Aksi/Target/Nilai** dikelompokkan per ID UAT; tabel manual (Description + Expected) menjadi test case tanpa aksi. Mapping kolom/baris header bisa dikoreksi di pratinjau. Sheet tak dikenali dilaporkan, tidak dibuang |
+| Test Suites | Daftar test case, editor step (aksi, target, nilai, urutan), tombol Jalankan semua / yang tampil / case ini. Tiap aksi menampilkan bantuan + contoh, validasi sebelum simpan, penanda ● belum disimpan, Ctrl+S, duplikat step |
+| Recorder | Chrome (headed, di komputer server) terbuka, interaksi direkam jadi step: klik, isian, pilihan, centang, Enter, navigasi (+ `cek_url` otomatis). Locator accessible didahulukan (`testid` > `role` > `label` > `placeholder` > `teks` > CSS > XPath); yang tidak unik ditandai dan alternatifnya bisa dipilih. Setelah berhenti: edit, urutkan, hapus, simpan sebagai test case, atau **Simpan & replay** |
+| Flow Builder | Di editor step (Test Suites dan Recorder): simpan urutan step sebagai **flow** bernama (mis. Login), lalu sisipkan ke case lain. Flow disalin ke case (bukan referensi) |
+| Live Execution | Status realtime (polling 1 dtk, tanpa WebSocket), daftar case, preview screenshot terakhir, timeline step, log/console/network; Pause, Resume, Stop, Ulangi yang gagal |
+| Execution & Laporan | Riwayat, detail per case/step, perbandingan dua execution, ekspor HTML / PDF / Excel / JSON |
+
+Target step: `teks=…`, `role=button[name=…]`, `label=`, `placeholder=`, `testid=`, `alt=`, `css=`, `xpath=` (tanpa prefix = CSS). Nilai khusus: `isi_form` berupa JSON `{"label=Nama": "Budi"}`; `cek_responsive` berupa `375x800,1024x768`; `wait` berupa milidetik atau `networkidle`. Daftar aksi lengkap: `GET /api/uat/actions`.
+
+**Visual regression:** aksi `cek_screenshot` dengan nilai `nama[,toleransi%]` (default 0,1%). Run pertama membuat baseline di `storage/baselines/<project>/`; run berikutnya membandingkan piksel dan, bila berbeda, menyimpan gambar actual + diff sebagai bukti. API: `GET /baselines`, `POST /executions/{id}/steps/{step}/approve-baseline`, `DELETE /baselines/{project}/{nama}`. `cek_responsive` menyimpan screenshot per viewport.
+
+Tes: `pytest tests/test_uat_*.py` (tes aksi menjalankan Chrome sungguhan terhadap halaman lokal; setiap aksi katalog wajib punya skenario lulus dan gagal).
+
+Rahasia: field password tidak pernah direkam. Recorder menulis `${env:UAT_PASSWORD}` (atau `${env:UAT_SECRET}`), dan runner membacanya dari environment saat eksekusi. Hanya variabel berawalan `UAT_` yang boleh dibaca. Recorder hanya merekam frame utama dan satu tab; hover dan drag-drop tidak direkam.
+
+Catatan perilaku: hanya satu execution aktif sekaligus; Pause/Stop berlaku sebelum step berikutnya (step yang sedang jalan diselesaikan dulu); case tanpa aksi berstatus SKIPPED; pass rate = Passed ÷ (Passed + Failed). Bukti disimpan di `storage/projects/<project>/executions/<execution>/{screenshots,videos,traces,logs,reports}` (diabaikan git). Data di `data/uat.db` (ganti dengan `UAT_DB_URL`); file upload aksi `upload_file` dibatasi ke `UAT_UPLOAD_DIR` (default `data/uat_files`).
+
+CLI: `python -m uat import FILE.xlsx [--commit --project NAMA]`, `python -m uat run <suite_id> [--headed]`.
+
 ## Uji cepat 1 endpoint
 
 Di Uji Beban pilih **1 endpoint**: isi method, URL lengkap, header, body, status sukses, proxy, dan SLO p95/gagal, atau tempel perintah cURL (DevTools → Copy as cURL) lalu klik **Isi form dari cURL**. Perintah cURL hanya dibaca sebagai teks, tidak dijalankan. Header `Cookie` dipindah ke cookies, `Content-Length`/`Host` dibuang, `-u` jadi Basic auth, `-k` mematikan verifikasi TLS.
