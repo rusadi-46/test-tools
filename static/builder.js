@@ -478,15 +478,68 @@ async function testProxy() {
   } catch (e) { out.innerHTML = `<div class="text-danger small">${esc(e.message)}</div>`; }
 }
 
+/* Bagian yang tipenya salah (mis. headers berupa teks) tidak bisa dipetakan ke form; bila dipaksa,
+   form menulis data sampah ke YAML. Daftar ini ikut skema di stresstest/config.py. */
+const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+function shapeProblems(sc) {
+  const out = [];
+  const want = (v, kind, path) => {
+    if (v === undefined || v === null) return;
+    if (kind === "obj" ? !isObj(v) : !Array.isArray(v)) out.push(`${path} (harus ${kind === "obj" ? "mapping" : "list"})`);
+  };
+  const list = (v) => (Array.isArray(v) ? v : []);
+  [["headers", "obj"], ["cookies", "obj"], ["proxy", "obj"], ["thresholds", "obj"], ["shape", "obj"], ["auth", "obj"],
+    ["watch", "obj"], ["watch_db", "obj"], ["endpoints", "arr"], ["checks", "arr"]].forEach(([k, t]) => want(sc[k], t, k));
+  if (isObj(sc.proxy)) want(sc.proxy.urls, "arr", "proxy.urls");
+  if (isObj(sc.shape)) want(sc.shape.stages, "arr", "shape.stages");
+  if (isObj(sc.auth)) {
+    want(sc.auth.login, "obj", "auth.login"); want(sc.auth.refresh_on_status, "arr", "auth.refresh_on_status");
+    const l = sc.auth.login;
+    if (isObj(l)) [["headers", "obj"], ["credentials", "arr"], ["expect_status", "arr"], ["expect_cookie", "arr"]].forEach(([k, t]) => want(l[k], t, `auth.login.${k}`));
+  }
+  list(sc.endpoints).forEach((e, i) => {
+    const p = `endpoints.${i}`;
+    if (!isObj(e)) { out.push(`${p} (harus mapping)`); return; }
+    ["headers", "cookies", "query", "extract", "payload", "slo", "expect_json", "throttle_json"].forEach((k) => want(e[k], "obj", `${p}.${k}`));
+    ["expect_status", "throttle_status"].forEach((k) => want(e[k], "arr", `${p}.${k}`));
+    if (isObj(e.payload)) { want(e.payload.items, "arr", `${p}.payload.items`); want(e.payload.variables, "obj", `${p}.payload.variables`); }
+  });
+  list(sc.checks).forEach((c, i) => {
+    if (!isObj(c)) { out.push(`checks.${i} (harus mapping)`); return; }
+    want(c.params, "obj", `checks.${i}.params`); want(c.expect, "obj", `checks.${i}.expect`);
+  });
+  if (isObj(sc.watch)) want(sc.watch.keys, "arr", "watch.keys");
+  if (isObj(sc.watch_db)) {
+    want(sc.watch_db.queries, "arr", "watch_db.queries");
+    list(sc.watch_db.queries).forEach((q, i) => (isObj(q) ? want(q.params, "obj", `watch_db.queries.${i}.params`) : out.push(`watch_db.queries.${i} (harus mapping)`)));
+  }
+  return out;
+}
+
 /* dipanggil app.js saat halaman dibuka */
 window.builderLoad = async function () {
+  const st = $("bStatus");
+  clearTimeout(timer);
   try {
     await window.loadConns();
+    if (!ed.value.trim()) { M = toUI({}); st.innerHTML = ""; renderForm(); return; }
     const data = await api("/scenario/parse", { method: "POST", body: { scenario: ed.value } });
-    M = toUI(data); $("bStatus").innerHTML = "";
+    const bad = shapeProblems(data);
+    if (bad.length) throw new Error(`tipe isian tidak sesuai: ${bad.join(", ")}`);
+    M = toUI(data);
   } catch (e) {
-    $("bStatus").innerHTML = `<div class="alert alert-danger py-2 mb-3">Editor YAML tidak bisa dibaca: ${esc(e.message)}</div>`;
-    if (!M) M = toUI({});
+    // jangan tampilkan form lama: begitu diubah, isinya menimpa YAML yang sedang diperbaiki
+    M = null; B.innerHTML = "";
+    st.innerHTML = `<div class="alert alert-danger py-2 mb-3" style="white-space:pre-wrap">Form tidak dibuka karena YAML belum bisa dibaca: ${esc(e.message)}
+Perbaiki di <a href="#scenario-yaml">tab YAML</a>, lalu buka Form lagi.</div>`;
+    return;
   }
+  st.innerHTML = "";
   renderForm();
+  // draft yang belum valid tetap boleh diedit di form, tetapi beri tahu lebih awal
+  const seq = syncSeq;
+  try { await api("/scenario/validate", { method: "POST", body: { scenario: ed.value } }); } catch (e) {
+    if (seq !== syncSeq) return;
+    st.innerHTML = `<div class="alert alert-warning py-2 mb-3" style="white-space:pre-wrap">YAML belum valid:\n${esc(e.message)}\nField yang tidak dikenal form (mis. salah ketik nama field) akan hilang begitu isian form diubah.</div>`;
+  }
 };
