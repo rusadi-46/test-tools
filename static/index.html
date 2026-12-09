@@ -7,7 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" rel="stylesheet">
-<link href="/static/vuexy-theme.css?v=32" rel="stylesheet">
+<link href="/static/vuexy-theme.css?v=34" rel="stylesheet">
 </head>
 <body>
 <div class="layout-wrapper">
@@ -26,6 +26,7 @@
       <li><a class="menu-link" data-page="uatrec" href="#uat-recorder"><i class="ti ti-video" aria-hidden="true"></i><span>Recorder</span><span class="live-dot" id="recDot" hidden title="Sedang merekam"></span></a></li>
       <li><a class="menu-link" data-page="uatlive" href="#uat-live"><i class="ti ti-activity" aria-hidden="true"></i><span>Live Execution</span><span class="live-dot" id="uatDot" hidden title="Execution UAT berjalan"></span></a></li>
       <li><a class="menu-link" data-page="uathistory" href="#uat-history"><i class="ti ti-report-analytics" aria-hidden="true"></i><span>Execution &amp; Laporan</span></a></li>
+      <li><a class="menu-link" data-page="uatbase" href="#uat-baseline"><i class="ti ti-photo-check" aria-hidden="true"></i><span>Baseline Visual</span></a></li>
       <li class="menu-header">Data &amp; Verifikasi</li>
       <li><a class="menu-link" data-page="conns" href="#connections"><i class="ti ti-plug-connected" aria-hidden="true"></i><span>Koneksi DB &amp; Redis</span></a></li>
       <li><a class="menu-link" data-page="watch" href="#watch"><i class="ti ti-eye" aria-hidden="true"></i><span>Watch Redis</span><span class="live-dot" id="lwDot" hidden title="Pemantau aktif"></span></a></li>
@@ -163,6 +164,16 @@
         </div>
       </section>
 
+      <!-- ============ UAT: BASELINE VISUAL ============ -->
+      <section id="page-uatbase" hidden>
+        <div class="card"><div class="card-header pb-2 d-flex flex-wrap align-items-center gap-2"><h5 class="card-title mb-0 me-auto">Baseline visual</h5>
+            <span class="small text-muted" id="ubCount"></span>
+            <button class="btn btn-label-secondary btn-sm" id="ubRefresh" type="button" aria-label="Muat ulang"><i class="ti ti-refresh" aria-hidden="true"></i></button></div>
+          <div class="card-body pt-0">
+            <p class="small text-muted">Gambar acuan untuk aksi <code>cek_screenshot</code>. Bila tampilan berubah, step gagal; setujui perubahan yang disengaja lewat <b>Bandingkan visual</b> di detail execution.</p>
+            <div class="ub-grid" id="ubGrid"></div></div></div>
+      </section>
+
       <!-- ============ UAT: RECORDER ============ -->
       <section id="page-uatrec" hidden>
         <div class="row g-4">
@@ -178,6 +189,8 @@
                   <button class="btn btn-label-danger flex-fill" id="recStop" type="button" disabled><i class="ti ti-player-stop me-1" aria-hidden="true"></i>Berhenti</button></div>
               </div>
               <div class="form-text mt-2">Chrome dibuka di komputer tempat server berjalan (mode headed), jadi perekaman hanya praktis bila server berjalan di komputer Anda. Hanya frame utama dan satu tab yang direkam.</div>
+              <div class="mt-2"><button class="btn btn-label-secondary btn-sm" id="recManual" type="button"><i class="ti ti-edit me-1" aria-hidden="true"></i>Tulis step manual (tanpa merekam)</button>
+                <span class="form-text ms-1">Cocok untuk server tanpa layar (VPS/Docker). Isi URL awal sebagai URL dasar suite.</span></div>
               <div class="mt-2"><span class="badge bg-label-secondary" id="recStatus">idle</span> <span class="small text-danger" id="recError"></span></div>
             </div></div></div>
           <div class="col-12"><div class="card">
@@ -611,7 +624,11 @@
               <a href="#guide" data-g="g-cli" class="guide-toc-sub">CLI &amp; CI</a>
               <a href="#guide" data-g="gm-uat" class="guide-toc-mod"><i class="ti ti-checklist" aria-hidden="true"></i>UAT Otomatis</a>
               <a href="#guide" data-g="g-uat" class="guide-toc-sub">Alur kerja</a>
+              <a href="#guide" data-g="g-uat-tutorial" class="guide-toc-sub">Tutorial: test case pertama</a>
               <a href="#guide" data-g="g-uat-import" class="guide-toc-sub">Impor &amp; menyusun step</a>
+              <a href="#guide" data-g="g-uat-actions" class="guide-toc-sub">Referensi aksi</a>
+              <a href="#guide" data-g="g-uat-target" class="guide-toc-sub">Format Target &amp; Nilai</a>
+              <a href="#guide" data-g="g-uat-example" class="guide-toc-sub">Contoh test case lengkap</a>
               <a href="#guide" data-g="g-uat-run" class="guide-toc-sub">Menjalankan &amp; membaca laporan</a>
               <a href="#guide" data-g="g-uat-visual" class="guide-toc-sub">Visual regression &amp; responsive</a>
               <a href="#guide" data-g="gm-data" class="guide-toc-mod"><i class="ti ti-database" aria-hidden="true"></i>Data & Verifikasi</a>
@@ -753,7 +770,44 @@
                 <li><b>Jalankan</b>: satu case, semua case yang tampil, atau seluruh suite. Pantau di <a href="#uat-live">Live Execution</a>.</li>
                 <li><b><a href="#uat-history">Execution &amp; Laporan</a></b>: lihat hasil per step, bukti, bandingkan dua execution, ekspor HTML/PDF/Excel/JSON.</li>
               </ol>
+              <p><b>Banyak project:</b> bisa. Setiap project punya nama, URL dasar, suite, dan baseline visual sendiri; isi kolom <i>Nama project</i> saat impor (nama sama = suite ditambahkan ke project itu, nama baru = project baru). Pilih suite dari project mana pun di <a href="#uat-suites">Test Suites</a>. Mengimpor Excel yang sama dua kali menambah suite kembali, bukan menimpa.</p>
               <div class="guide-tip">Hanya satu execution UAT yang bisa berjalan pada satu waktu. Pass rate = Passed ÷ (Passed + Failed); Skipped dan Cancelled tidak dihitung.</div>
+            </div></div>
+
+            <div class="card" id="g-uat-tutorial"><div class="card-body">
+              <h5>Tutorial: membuat test case pertama</h5>
+              <p>Contoh memakai situs <b>https://www.transentertainment.com</b>. Semua contoh di bagian ini sudah dijalankan terhadap situs tersebut dan lulus, tetapi konten situs berubah: bila teks atau path berbeda, sesuaikan Target/Nilai-nya.</p>
+
+              <h6>1. Tentukan URL dasar</h6>
+              <p>URL dasar adalah alamat situs tanpa path: <span class="mono">https://www.transentertainment.com</span>. Situs ini mengalihkan <span class="mono">transentertainment.com</span> ke <span class="mono">www.</span>, jadi pakai alamat akhirnya agar <code>cek_url</code> dan <code>cek_status_http</code> konsisten. Setelah itu kolom <b>Nilai</b> cukup berisi path: <span class="mono">/</span>, <span class="mono">/promo-event</span>, <span class="mono">/blog</span>.</p>
+
+              <h6>2. Buat case: pilih salah satu cara</h6>
+              <div class="table-responsive"><table class="table table-sm guide-table"><thead><tr><th>Cara</th><th>Kapan</th><th>Langkah</th></tr></thead><tbody>
+                <tr><td><b>A. Recorder</b></td><td>Server berjalan di komputer Anda (ada layar). Tercepat.</td><td>Menu <a href="#uat-recorder">Recorder</a> → URL awal <span class="mono">https://www.transentertainment.com/</span> → <b>Mulai merekam</b> → klik-klik di Chrome yang terbuka → <b>Berhenti</b> → rapikan step → isi Project (<span class="mono">Trans Entertainment</span>), Nama suite, Kode (<span class="mono">TC-01</span>), Nama → <b>Simpan</b>.</td></tr>
+                <tr><td><b>B. Tulis manual</b></td><td>Server tanpa layar (VPS/Docker), atau Anda ingin step yang presisi.</td><td>Menu <a href="#uat-recorder">Recorder</a> → isi URL awal (dipakai sebagai URL dasar) → <b>Tulis step manual</b> → tambah step dengan <b>+ Step</b> → isi Project, Suite, Kode, Nama → <b>Simpan</b>.</td></tr>
+                <tr><td><b>C. Excel</b></td><td>Script UAT sudah ada di spreadsheet.</td><td><a href="#uat">Impor UAT Script</a>. Lihat tata letak kolom di bawah.</td></tr>
+              </tbody></table></div>
+              <p class="small text-muted">Hasil rekaman dan Excel bisa disunting lagi kapan saja di <a href="#uat-suites">Test Suites</a>.</p>
+
+              <h6>3. Susun step: contoh TC-01 “Beranda terbuka”</h6>
+              <div class="table-responsive"><table class="table table-sm guide-table"><thead><tr><th>#</th><th>Aksi</th><th>Target</th><th>Nilai</th><th>Maksud</th></tr></thead><tbody><tr><td>1</td><td><code>buka</code></td><td class="mono">–</td><td class="mono">/</td><td>Buka beranda (path relatif ke URL dasar).</td></tr><tr><td>2</td><td><code>cek_status_http</code></td><td class="mono">–</td><td class="mono">200</td><td>Halaman harus berstatus 200. Taruh <b>tepat setelah</b> <code>buka</code>: yang dicek adalah navigasi terakhir.</td></tr><tr><td>3</td><td><code>cek_title</code></td><td class="mono">–</td><td class="mono">Trans Entertainment</td><td>Judul tab mengandung teks ini.</td></tr><tr><td>4</td><td><code>cek_teks</code></td><td class="mono">–</td><td class="mono">Mau Main ke Mana?</td><td>Judul bagian beranda tampil.</td></tr><tr><td>5</td><td><code>cek_console</code></td><td class="mono">–</td><td class="mono">–</td><td>Tidak ada error console JavaScript.</td></tr></tbody></table></div>
+              <div class="guide-tip">Pola yang dianjurkan: <b>satu case = satu tujuan</b>. Awali dengan <code>buka</code>, setiap aksi pengguna diikuti satu <code>cek_…</code>, dan tutup dengan <code>cek_console</code>. Step yang gagal menghentikan case itu, jadi letakkan pengecekan paling penting lebih awal.</div>
+
+              <h6 class="mt-3">4. Simpan, jalankan, baca hasil</h6>
+              <ol>
+                <li>Klik <b>Simpan</b> (<kbd>Ctrl</kbd>+<kbd>S</kbd>). Bila ada step yang belum lengkap, step itu diberi bingkai merah dan alasannya muncul.</li>
+                <li>Klik <b>Jalankan</b> di case. Halaman <a href="#uat-live">Live Execution</a> terbuka: lihat screenshot terakhir dan timeline step.</li>
+                <li>Selesai: buka <a href="#uat-history">Execution &amp; Laporan</a> untuk detail per step, bukti screenshot, dan ekspor.</li>
+                <li>Gagal? Perhatikan pesan di step yang gagal, perbaiki Target/Nilai, simpan, lalu <b>Ulangi yang gagal</b>.</li>
+              </ol>
+
+              <h6>Excel: tata letak kolom</h6>
+              <p>Satu baris per step; kode case boleh diulang di tiap baris atau sel di-merge. Nama kolom dikenali otomatis (<i>ID/Kode</i>, <i>Nama</i>, <i>Hasil diharapkan</i>, <i>Aksi</i>, <i>Target</i>, <i>Nilai</i>); bila meleset, ubah mapping di pratinjau.</p>
+              <div class="table-responsive"><table class="table table-sm guide-table"><thead><tr><th>ID</th><th>Nama</th><th>Hasil diharapkan</th><th>Aksi</th><th>Target</th><th>Nilai</th></tr></thead><tbody>
+                <tr><td>TC-02</td><td>Menu Promo</td><td>Halaman Promo &amp; Event terbuka</td><td>buka</td><td></td><td>/</td></tr>
+                <tr><td>TC-02</td><td></td><td></td><td>klik</td><td class="mono">css=a[href$="/promo-event"]</td><td></td></tr>
+                <tr><td>TC-02</td><td></td><td></td><td>cek_url</td><td></td><td>/promo-event</td></tr>
+              </tbody></table></div>
             </div></div>
 
             <div class="card" id="g-uat-import"><div class="card-body">
@@ -763,9 +817,110 @@
                 <li><b>Case tanpa aksi</b> dilewati (SKIPPED) saat dijalankan. Isi step-nya di editor atau rekam lewat Recorder.</li>
                 <li><b>Editor step</b>: pilih aksi, bantuan dan contoh tampil di bawah baris. Field wajib divalidasi sebelum simpan. Tanda <b>●</b> di tombol Simpan berarti ada perubahan belum tersimpan; pintasan <kbd>Ctrl</kbd>+<kbd>S</kbd>.</li>
                 <li><b>Format target</b>: <code>teks=Masuk</code>, <code>role=button[name=Masuk]</code>, <code>label=Email</code>, <code>placeholder=Cari</code>, <code>testid=…</code>, <code>alt=…</code>, <code>css=#id</code>, <code>xpath=//a</code>; tanpa prefix dianggap CSS.</li>
-                <li><b>Recorder</b>: membuka Chrome di komputer server, interaksi Anda direkam jadi step. Locator yang tidak unik ditandai dan alternatifnya bisa dipilih. Password tidak direkam, diganti <code>${env:UAT_PASSWORD}</code> yang dibaca dari environment server saat run. Butuh layar, jadi tidak tersedia di Docker.</li>
+                <li><b>Recorder</b>: membuka Chrome di komputer server, interaksi Anda direkam jadi step. Locator yang tidak unik ditandai dan alternatifnya bisa dipilih. Password tidak direkam, diganti <code>${env:UAT_PASSWORD}</code> yang dibaca dari environment server saat run. Merekam butuh layar, jadi tidak tersedia di Docker/VPS; di sana pakai <b>Tulis step manual</b> di halaman yang sama.</li>
                 <li><b>Flow</b>: simpan urutan step (mis. Login) lalu sisipkan ke case lain. Isinya disalin, bukan referensi.</li>
               </ul>
+            </div></div>
+
+            <div class="card" id="g-uat-actions"><div class="card-body">
+              <h5>Referensi aksi</h5>
+              <p>Setiap step terdiri dari <b>Aksi</b>, <b>Target</b> (elemen yang dituju), dan <b>Nilai</b> (data/parameter). Tidak semua aksi memakai ketiganya: kolom “wajib” harus diisi, “opsional” boleh kosong. Editor memberi bantuan dan contoh tepat di bawah tiap baris step.</p>
+              <div class="guide-tip mb-2">Mau menguji sesuatu? <b>Aksi biasa</b> (<code>klik</code>, <code>fill</code>, …) melakukan sesuatu di halaman; <b>aksi <code>cek_…</code></b> memastikan hasilnya. Test yang hanya berisi aksi biasa tidak membuktikan apa pun.</div>
+              <h6 class="mt-3">Navigasi</h6><p class="small text-muted mb-2">Berpindah halaman.</p><div class="table-responsive"><table class="table table-sm guide-table"><thead><tr><th>Aksi</th><th>Fungsi</th><th>Target</th><th>Nilai</th><th>Contoh</th></tr></thead><tbody>
+<tr><td><code>buka</code></td><td>Buka halaman. Path relatif memakai URL website project.</td><td>opsional</td><td><b>wajib</b></td><td><span class="mono">Nilai: /produk  atau  https://situs.com</span></td></tr>
+<tr><td><code>navigate</code></td><td>Sama dengan buka.</td><td>opsional</td><td><b>wajib</b></td><td><span class="mono">Nilai: /produk</span></td></tr>
+<tr><td><code>reload</code></td><td>Muat ulang halaman.</td><td>opsional</td><td>opsional</td><td>–</td></tr>
+<tr><td><code>back</code></td><td>Kembali ke halaman sebelumnya.</td><td>opsional</td><td>opsional</td><td>–</td></tr>
+<tr><td><code>forward</code></td><td>Maju ke halaman berikutnya.</td><td>opsional</td><td>opsional</td><td>–</td></tr>
+</tbody></table></div>
+<h6 class="mt-3">Interaksi</h6><p class="small text-muted mb-2">Meniru yang dilakukan pengguna di halaman.</p><div class="table-responsive"><table class="table table-sm guide-table"><thead><tr><th>Aksi</th><th>Fungsi</th><th>Target</th><th>Nilai</th><th>Contoh</th></tr></thead><tbody>
+<tr><td><code>klik</code></td><td>Klik elemen.</td><td><b>wajib</b></td><td>opsional</td><td><span class="mono">Target: teks=Layanan  atau  role=button[name=Kirim]</span></td></tr>
+<tr><td><code>double_click</code></td><td>Klik dua kali pada elemen.</td><td><b>wajib</b></td><td>opsional</td><td><span class="mono">Target: css=.kartu</span></td></tr>
+<tr><td><code>fill</code></td><td>Isi kolom input (menimpa isi lama). Nilai rahasia: ${env:UAT_PASSWORD}.</td><td><b>wajib</b></td><td><b>wajib</b></td><td><span class="mono">Target: label=Email  Nilai: a@b.com</span></td></tr>
+<tr><td><code>type</code></td><td>Ketik per karakter (untuk kolom yang bereaksi pada tiap ketukan).</td><td><b>wajib</b></td><td><b>wajib</b></td><td><span class="mono">Target: placeholder=Cari  Nilai: sepatu</span></td></tr>
+<tr><td><code>select</code></td><td>Pilih opsi dropdown berdasarkan teks atau value.</td><td><b>wajib</b></td><td><b>wajib</b></td><td><span class="mono">Target: label=Kota  Nilai: Bandung</span></td></tr>
+<tr><td><code>check</code></td><td>Centang checkbox / radio.</td><td><b>wajib</b></td><td>opsional</td><td><span class="mono">Target: label=Setuju</span></td></tr>
+<tr><td><code>uncheck</code></td><td>Hapus centang checkbox.</td><td><b>wajib</b></td><td>opsional</td><td><span class="mono">Target: label=Setuju</span></td></tr>
+<tr><td><code>hover</code></td><td>Arahkan kursor ke elemen (mis. membuka menu).</td><td><b>wajib</b></td><td>opsional</td><td><span class="mono">Target: teks=Produk</span></td></tr>
+<tr><td><code>press</code></td><td>Tekan tombol keyboard, pada elemen (Target) atau halaman.</td><td>opsional</td><td><b>wajib</b></td><td><span class="mono">Nilai: Enter</span></td></tr>
+<tr><td><code>scroll</code></td><td>Gulir ke elemen (Target), atau Nilai top / bottom / jumlah piksel.</td><td>opsional</td><td>opsional</td><td><span class="mono">Nilai: bottom</span></td></tr>
+<tr><td><code>upload_file</code></td><td>Unggah file dari folder upload server.</td><td><b>wajib</b></td><td><b>wajib</b></td><td><span class="mono">Target: label=Foto  Nilai: ktp.png</span></td></tr>
+<tr><td><code>drag_drop</code></td><td>Seret elemen (Target) ke elemen tujuan (Nilai).</td><td><b>wajib</b></td><td><b>wajib</b></td><td><span class="mono">Target: css=#a  Nilai: css=#b</span></td></tr>
+</tbody></table></div>
+<h6 class="mt-3">Validasi (cek_…)</h6><p class="small text-muted mb-2">Memastikan hasil. Step gagal bila kondisi tidak terpenuhi, dan itulah yang menjadi temuan UAT.</p><div class="table-responsive"><table class="table table-sm guide-table"><thead><tr><th>Aksi</th><th>Fungsi</th><th>Target</th><th>Nilai</th><th>Contoh</th></tr></thead><tbody>
+<tr><td><code>cek_url</code></td><td>URL sekarang harus cocok: diawali / = path persis, selain itu = mengandung.</td><td>opsional</td><td><b>wajib</b></td><td><span class="mono">Nilai: /services</span></td></tr>
+<tr><td><code>cek_teks</code></td><td>Teks harus tampil (di halaman, atau di elemen Target).</td><td>opsional</td><td><b>wajib</b></td><td><span class="mono">Nilai: Terima kasih</span></td></tr>
+<tr><td><code>cek_element</code></td><td>Elemen harus ada. Nilai angka = jumlah elemen persis.</td><td><b>wajib</b></td><td>opsional</td><td><span class="mono">Target: css=.kartu  Nilai: 3</span></td></tr>
+<tr><td><code>cek_visible</code></td><td>Elemen harus terlihat.</td><td><b>wajib</b></td><td>opsional</td><td><span class="mono">Target: role=dialog</span></td></tr>
+<tr><td><code>cek_hidden</code></td><td>Elemen harus tersembunyi / tidak ada.</td><td><b>wajib</b></td><td>opsional</td><td><span class="mono">Target: css=#modal</span></td></tr>
+<tr><td><code>cek_title</code></td><td>Judul tab harus mengandung teks.</td><td>opsional</td><td><b>wajib</b></td><td><span class="mono">Nilai: Beranda</span></td></tr>
+<tr><td><code>cek_attribute</code></td><td>Atribut elemen harus sama. Format nama=nilai.</td><td><b>wajib</b></td><td><b>wajib</b></td><td><span class="mono">Target: css=a  Nilai: href=/x</span></td></tr>
+<tr><td><code>cek_gambar</code></td><td>Semua gambar (atau yang cocok dengan Target) harus berhasil dimuat.</td><td><b>wajib</b></td><td>opsional</td><td><span class="mono">Target: css=.banner img</span></td></tr>
+<tr><td><code>cek_status_http</code></td><td>Status HTTP navigasi terakhir harus sama.</td><td>opsional</td><td><b>wajib</b></td><td><span class="mono">Nilai: 200</span></td></tr>
+<tr><td><code>cek_console</code></td><td>Tidak boleh ada error console (Nilai = filter teks, opsional).</td><td>opsional</td><td>opsional</td><td>–</td></tr>
+<tr><td><code>cek_responsive</code></td><td>Tidak boleh ada scroll horizontal di tiap ukuran layar; screenshot tiap ukuran jadi bukti.</td><td>opsional</td><td>opsional</td><td><span class="mono">Nilai: 375x800,768x1024,1366x768</span></td></tr>
+<tr><td><code>cek_screenshot</code></td><td>Bandingkan tampilan dengan baseline. Pertama kali: baseline dibuat. Nilai: nama[,toleransi%].</td><td>opsional</td><td><b>wajib</b></td><td><span class="mono">Nilai: beranda,0.5</span></td></tr>
+</tbody></table></div>
+<h6 class="mt-3">Form</h6><p class="small text-muted mb-2">Mengisi dan mengirim formulir.</p><div class="table-responsive"><table class="table table-sm guide-table"><thead><tr><th>Aksi</th><th>Fungsi</th><th>Target</th><th>Nilai</th><th>Contoh</th></tr></thead><tbody>
+<tr><td><code>isi_form</code></td><td>Isi banyak kolom sekaligus. Nilai berupa JSON {locator: isi}.</td><td>opsional</td><td><b>wajib</b></td><td><span class="mono">Nilai: {&quot;label=Nama&quot;: &quot;Budi&quot;, &quot;label=Setuju&quot;: true}</span></td></tr>
+<tr><td><code>submit_form</code></td><td>Kirim form (klik tombol submit di dalam form).</td><td>opsional</td><td>opsional</td><td><span class="mono">Target (opsional): css=#daftar</span></td></tr>
+<tr><td><code>validasi_form</code></td><td>Cek validasi bawaan browser: Nilai valid atau invalid.</td><td>opsional</td><td>opsional</td><td><span class="mono">Nilai: invalid</span></td></tr>
+</tbody></table></div>
+<h6 class="mt-3">Browser</h6><p class="small text-muted mb-2">Bukti, tunggu, dan tab.</p><div class="table-responsive"><table class="table table-sm guide-table"><thead><tr><th>Aksi</th><th>Fungsi</th><th>Target</th><th>Nilai</th><th>Contoh</th></tr></thead><tbody>
+<tr><td><code>screenshot</code></td><td>Simpan screenshot halaman sebagai bukti.</td><td>opsional</td><td>opsional</td><td>–</td></tr>
+<tr><td><code>wait</code></td><td>Tunggu elemen terlihat (Target), networkidle, atau jeda milidetik.</td><td>opsional</td><td>opsional</td><td><span class="mono">Target: teks=Selesai</span></td></tr>
+<tr><td><code>switch_tab</code></td><td>Pindah tab: nomor tab (1,2,…) atau bagian URL.</td><td>opsional</td><td>opsional</td><td><span class="mono">Nilai: 2</span></td></tr>
+<tr><td><code>close_modal</code></td><td>Tutup modal/dialog (tombol Close/Tutup, atau Target).</td><td>opsional</td><td>opsional</td><td>–</td></tr>
+</tbody></table></div>
+
+              <p class="small text-muted mt-2">Nama alias seperti <code>click</code>, <code>open</code>, <code>isi</code>, <code>tunggu</code>, <code>verify_text</code> otomatis diubah ke nama di atas saat impor.</p>
+            </div></div>
+
+            <div class="card" id="g-uat-target"><div class="card-body">
+              <h5>Format Target &amp; Nilai</h5>
+              <p><b>Target</b> menunjuk elemen dengan satu awalan. Tanpa awalan dianggap CSS. Pilih dari yang paling tahan perubahan (atas) ke paling rapuh (bawah):</p>
+              <div class="table-responsive"><table class="table table-sm guide-table"><thead><tr><th>Format</th><th>Menunjuk</th><th>Contoh</th></tr></thead><tbody>
+                <tr><td><code>testid=…</code></td><td>Atribut <span class="mono">data-testid</span> (paling stabil, bila developer menyediakan)</td><td class="mono">testid=btn-beli</td></tr>
+                <tr><td><code>role=jenis[name=…]</code></td><td>Elemen menurut peran aksesibilitas dan namanya: <i>button, link, heading, textbox, checkbox, dialog</i></td><td class="mono">role=link[name=Selengkapnya]</td></tr>
+                <tr><td><code>label=…</code></td><td>Kolom input lewat teks label-nya</td><td class="mono">label=Email</td></tr>
+                <tr><td><code>placeholder=…</code></td><td>Kolom input lewat placeholder</td><td class="mono">placeholder=Cari</td></tr>
+                <tr><td><code>teks=…</code></td><td>Elemen yang memuat teks tersebut</td><td class="mono">teks=Mau Main ke Mana?</td></tr>
+                <tr><td><code>alt=…</code></td><td>Gambar lewat teks alternatifnya</td><td class="mono">alt=Logo</td></tr>
+                <tr><td><code>css=…</code></td><td>Selector CSS (juga bila tanpa awalan)</td><td class="mono">css=.menu__item a[href$="/promo-event"]</td></tr>
+                <tr><td><code>xpath=…</code></td><td>XPath, pilihan terakhir</td><td class="mono">xpath=//h2[contains(.,'Blog')]</td></tr>
+              </tbody></table></div>
+              <ul>
+                <li><b>Locator harus unik.</b> Bila cocok dengan banyak elemen, yang pertama dipakai dan editor menandainya “tidak unik”. Perketat dengan CSS yang lebih spesifik, mis. <span class="mono">.menu__item a[href$="/promo-event"]</span> alih-alih <span class="mono">teks=Promo</span> (di beranda situs contoh, “Promo” cocok dengan 4 elemen). Menu atau tautan yang tampil di dua tempat adalah sebab paling umum.</li>
+                <li>Cara mencari selector: klik kanan elemen di Chrome → <i>Inspect</i>. Atau rekam dengan Recorder lalu lihat target yang dipilihnya.</li>
+              </ul>
+
+              <h6>Nilai khusus</h6>
+              <div class="table-responsive"><table class="table table-sm guide-table"><thead><tr><th>Aksi</th><th>Isi kolom Nilai</th></tr></thead><tbody>
+                <tr><td><code>buka</code>, <code>cek_url</code></td><td>Path relatif (<span class="mono">/promo-event</span>) atau URL penuh (<span class="mono">https://…</span>). Hanya http/https. <code>cek_url</code>: diawali <span class="mono">/</span> = path harus persis, selain itu = mengandung.</td></tr>
+                <tr><td><code>scroll</code></td><td><span class="mono">top</span>, <span class="mono">bottom</span>, atau jumlah piksel (<span class="mono">600</span>); bila Target diisi, gulir ke elemen itu.</td></tr>
+                <tr><td><code>wait</code></td><td>Target (tunggu elemen tampil), atau Nilai <span class="mono">networkidle</span>, atau milidetik (<span class="mono">1500</span>). Pakai seperlunya; menunggu elemen lebih andal daripada jeda tetap.</td></tr>
+                <tr><td><code>press</code></td><td>Nama tombol: <span class="mono">Enter</span>, <span class="mono">Escape</span>, <span class="mono">Control+A</span>.</td></tr>
+                <tr><td><code>cek_responsive</code></td><td>Daftar ukuran <span class="mono">lebarxtinggi</span> dipisah koma: <span class="mono">375x800,768x1024,1366x768</span>.</td></tr>
+                <tr><td><code>cek_screenshot</code></td><td><span class="mono">nama</span> atau <span class="mono">nama,toleransi%</span>, mis. <span class="mono">profil,1</span>.</td></tr>
+                <tr><td><code>isi_form</code></td><td>JSON <span class="mono">{"label=Nama": "Budi", "label=Setuju": true}</span>: kunci = Target, nilai = isian; <span class="mono">true</span>/<span class="mono">false</span> untuk checkbox.</td></tr>
+                <tr><td><code>upload_file</code></td><td>Nama file yang ada di folder upload server (<span class="mono">UAT_UPLOAD_DIR</span>), bukan path bebas.</td></tr>
+                <tr><td><code>switch_tab</code></td><td>Nomor tab (<span class="mono">2</span>) atau bagian URL tab. Menunggu tab baru muncul (mis. dari link <span class="mono">target=_blank</span>).</td></tr>
+              </tbody></table></div>
+
+              <h6>Data rahasia</h6>
+              <p class="mb-0">Jangan menulis password di Nilai. Tulis <span class="mono">${env:UAT_PASSWORD}</span> (hanya variabel berawalan <span class="mono">UAT_</span>), lalu set nilainya di environment server. Berlaku untuk semua aksi yang memakai Nilai.</p>
+            </div></div>
+
+            <div class="card" id="g-uat-example"><div class="card-body">
+              <h5>Contoh test case lengkap</h5>
+              <p>Enam case untuk <b>https://www.transentertainment.com</b> (URL dasar suite). Salin pola yang cocok, lalu ganti path dan teksnya.</p>
+              <h6 class="mt-3"><span class="mono">TC-01</span> · Beranda terbuka</h6><p class="small text-muted mb-2">Cek dasar yang sebaiknya ada di tiap halaman penting.</p><div class="table-responsive"><table class="table table-sm guide-table"><thead><tr><th>#</th><th>Aksi</th><th>Target</th><th>Nilai</th><th>Maksud</th></tr></thead><tbody><tr><td>1</td><td><code>buka</code></td><td class="mono">–</td><td class="mono">/</td><td>Buka beranda.</td></tr><tr><td>2</td><td><code>cek_status_http</code></td><td class="mono">–</td><td class="mono">200</td><td>Server menjawab 200.</td></tr><tr><td>3</td><td><code>cek_title</code></td><td class="mono">–</td><td class="mono">Trans Entertainment</td><td>Judul tab benar.</td></tr><tr><td>4</td><td><code>cek_teks</code></td><td class="mono">–</td><td class="mono">Mau Main ke Mana?</td><td>Konten utama tampil.</td></tr><tr><td>5</td><td><code>cek_console</code></td><td class="mono">–</td><td class="mono">–</td><td>Tanpa error JavaScript.</td></tr></tbody></table></div>
+              <h6 class="mt-3"><span class="mono">TC-02</span> · Menu Promo membuka halaman Promo &amp; Event</h6><p class="small text-muted mb-2">Pola navigasi: klik lalu pastikan tujuan dan statusnya.</p><div class="table-responsive"><table class="table table-sm guide-table"><thead><tr><th>#</th><th>Aksi</th><th>Target</th><th>Nilai</th><th>Maksud</th></tr></thead><tbody><tr><td>1</td><td><code>buka</code></td><td class="mono">–</td><td class="mono">/</td><td>Mulai dari beranda.</td></tr><tr><td>2</td><td><code>klik</code></td><td class="mono">css=.menu__item a[href$=&quot;/promo-event&quot;]</td><td class="mono">–</td><td>Klik <b>menu</b> Promo. Teks “Promo” cocok dengan 4 elemen dan tautan <span class='mono'>/promo-event</span> ada 2 (kartu “Lihat Semua” dan menu), jadi dipersempit ke <span class='mono'>.menu__item</span>.</td></tr><tr><td>3</td><td><code>cek_url</code></td><td class="mono">–</td><td class="mono">/promo-event</td><td>Path persis <span class='mono'>/promo-event</span>.</td></tr><tr><td>4</td><td><code>cek_status_http</code></td><td class="mono">–</td><td class="mono">200</td><td>Halaman tujuan berhasil dimuat.</td></tr></tbody></table></div>
+              <h6 class="mt-3"><span class="mono">TC-03</span> · Pilih Trans Snow lalu kembali</h6><p class="small text-muted mb-2">Pola bolak-balik: <code>back</code> dan memastikan posisi awal.</p><div class="table-responsive"><table class="table table-sm guide-table"><thead><tr><th>#</th><th>Aksi</th><th>Target</th><th>Nilai</th><th>Maksud</th></tr></thead><tbody><tr><td>1</td><td><code>buka</code></td><td class="mono">–</td><td class="mono">/</td><td>Mulai dari beranda.</td></tr><tr><td>2</td><td><code>klik</code></td><td class="mono">css=a[href$=&quot;/transsnow&quot;]</td><td class="mono">–</td><td>Masuk ke Trans Snow.</td></tr><tr><td>3</td><td><code>cek_url</code></td><td class="mono">–</td><td class="mono">/transsnow</td><td>Sudah di halaman Trans Snow.</td></tr><tr><td>4</td><td><code>back</code></td><td class="mono">–</td><td class="mono">–</td><td>Kembali ke halaman sebelumnya.</td></tr><tr><td>5</td><td><code>cek_url</code></td><td class="mono">–</td><td class="mono">/</td><td>Kembali di beranda.</td></tr></tbody></table></div>
+              <h6 class="mt-3"><span class="mono">TC-04</span> · Beranda responsif</h6><p class="small text-muted mb-2">Tanpa scroll horizontal di ponsel, tablet, dan laptop; screenshot tiap ukuran jadi bukti.</p><div class="table-responsive"><table class="table table-sm guide-table"><thead><tr><th>#</th><th>Aksi</th><th>Target</th><th>Nilai</th><th>Maksud</th></tr></thead><tbody><tr><td>1</td><td><code>buka</code></td><td class="mono">–</td><td class="mono">/</td><td>Buka beranda.</td></tr><tr><td>2</td><td><code>cek_responsive</code></td><td class="mono">–</td><td class="mono">375x800,768x1024,1366x768</td><td>Periksa tiga ukuran layar.</td></tr></tbody></table></div>
+              <h6 class="mt-3"><span class="mono">TC-05</span> · Tampilan halaman Profil tidak berubah</h6><p class="small text-muted mb-2">Visual regression: run pertama membuat baseline, run berikutnya membandingkan.</p><div class="table-responsive"><table class="table table-sm guide-table"><thead><tr><th>#</th><th>Aksi</th><th>Target</th><th>Nilai</th><th>Maksud</th></tr></thead><tbody><tr><td>1</td><td><code>buka</code></td><td class="mono">–</td><td class="mono">/profil</td><td>Buka halaman Profil.</td></tr><tr><td>2</td><td><code>cek_screenshot</code></td><td class="mono">–</td><td class="mono">profil,1</td><td>Bandingkan dengan baseline “profil”, toleransi selisih 1%.</td></tr></tbody></table></div><p class="small text-muted mt-1">Hindari halaman yang kontennya berganti tiap hari (promo, blog) untuk cek visual; pakai halaman statis atau batasi ke satu elemen lewat Target.</p>
+              <h6 class="mt-3"><span class="mono">TC-06</span> · Halaman Blog</h6><p class="small text-muted mb-2">Pola cek elemen: pastikan sebuah bagian tampil.</p><div class="table-responsive"><table class="table table-sm guide-table"><thead><tr><th>#</th><th>Aksi</th><th>Target</th><th>Nilai</th><th>Maksud</th></tr></thead><tbody><tr><td>1</td><td><code>buka</code></td><td class="mono">–</td><td class="mono">/blog</td><td>Buka Blog.</td></tr><tr><td>2</td><td><code>cek_status_http</code></td><td class="mono">–</td><td class="mono">200</td><td>Berhasil dimuat.</td></tr><tr><td>3</td><td><code>cek_visible</code></td><td class="mono">teks=Blog</td><td class="mono">–</td><td>Judul/menu Blog terlihat.</td></tr></tbody></table></div>
+              <div class="guide-tip mt-3">Menguji halaman yang butuh login atau form? Rekam alurnya sekali dengan Recorder, simpan bagian login sebagai <b>flow</b> (“Simpan sebagai flow”), lalu sisipkan ke case lain. Password otomatis diganti <span class="mono">${env:UAT_PASSWORD}</span>.</div>
             </div></div>
 
             <div class="card" id="g-uat-run"><div class="card-body">
@@ -788,7 +943,7 @@
             <div class="card" id="g-uat-visual"><div class="card-body">
               <h5>Visual regression &amp; responsive</h5>
               <ul>
-                <li><b>cek_screenshot</b> dengan nilai <code>nama[,toleransi%]</code> (default 0,1%). Run pertama membuat <i>baseline</i>; run berikutnya membandingkan piksel. Bila berbeda, gambar actual dan diff disimpan sebagai bukti dan step gagal. Bila perubahan disengaja, setujui actual sebagai baseline baru lewat API <code>approve-baseline</code>.</li>
+                <li><b>cek_screenshot</b> dengan nilai <code>nama[,toleransi%]</code> (default 0,1%). Run pertama membuat <i>baseline</i>; run berikutnya membandingkan piksel. Bila berbeda, gambar actual dan diff disimpan sebagai bukti dan step gagal. Bila perubahan disengaja, buka detail execution di <a href="#uat-history">Execution &amp; Laporan</a>, klik <b>Bandingkan visual</b> (baseline, actual, dan selisih tampil berdampingan), lalu <b>Jadikan baseline baru</b>. Semua baseline bisa dilihat dan dihapus di menu <a href="#uat-baseline">Baseline Visual</a>.</li>
                 <li>Target kosong = seluruh halaman; isi target untuk membandingkan satu elemen. Nama baseline hanya huruf, angka, <code>-</code>, <code>_</code>.</li>
                 <li><b>cek_responsive</b> dengan nilai <code>375x800,768x1024</code> memeriksa tidak ada scroll horizontal di tiap ukuran dan menyimpan screenshot per viewport.</li>
               </ul>
@@ -949,15 +1104,16 @@
 <div class="toast-container position-fixed bottom-0 end-0 p-3"><div id="toast" class="toast align-items-center border-0" role="alert"><div class="d-flex"><div class="toast-body" id="toastBody"></div><button class="btn-close me-2 m-auto" data-bs-dismiss="toast"></button></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-<script src="/static/app.js?v=21"></script>
+<script src="/static/app.js?v=22"></script>
 <script src="/static/watch.js?v=18"></script>
 <script src="/static/livewatch.js?v=18"></script>
 <script src="/static/connections.js?v=18"></script>
 <script src="/static/builder.js?v=18"></script>
 <script src="/static/uat.js?v=5"></script>
 <script src="/static/uat-live.js?v=3"></script>
-<script src="/static/uat-recorder.js?v=1"></script>
-<script src="/static/uat-history.js?v=1"></script>
+<script src="/static/uat-recorder.js?v=2"></script>
+<script src="/static/uat-history.js?v=2"></script>
 <script src="/static/uat-home.js?v=1"></script>
+<script src="/static/uat-baseline.js?v=1"></script>
 </body>
 </html>
