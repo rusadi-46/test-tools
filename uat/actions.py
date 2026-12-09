@@ -14,6 +14,7 @@ from typing import Callable
 from urllib.parse import urljoin, urlparse
 
 from playwright.sync_api import Locator, Page, expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 from . import visual
 from .catalog import ACTIONS
@@ -279,9 +280,41 @@ def run_action(sess: Session, name: str, target: str, value: str):
     return REGISTRY[name](sess, target, value)
 
 
+_SELECT2_JS = "e => e.classList.contains('select2-hidden-accessible')"
+_SELECT_JS = """(el, v) => {
+  const o = [...el.options].find((x) => x.label === v || x.text.trim() === v || x.value === v);
+  if (!o) throw new Error("opsi '" + v + "' tidak ada di dropdown");
+  el.value = o.value;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  el.dispatchEvent(new Event("change", { bubbles: true }));
+  const $ = window.jQuery;  // pustaka dropdown (Chosen, bootstrap-select, Select2 3) menyegarkan tampilannya dari event jQuery
+  if ($) { $(el).trigger("chosen:updated"); if ($.fn.selectpicker) $(el).selectpicker("refresh"); }
+}"""
+
+
 @action("select")
 def _select(s, target, value):
-    locate(s.page, target).select_option(value, timeout=s.timeout_ms)
+    loc = locate(s.page, target)
+    if loc.evaluate(_SELECT2_JS, timeout=s.timeout_ms):  # Select2 4: pilih lewat dropdown-nya seperti pengguna
+        _select2(s, loc, value)
+    elif loc.is_visible():
+        loc.select_option(value, timeout=s.timeout_ms)
+    else:  # <select> disembunyikan pustaka dropdown (Chosen, bootstrap-select, Select2 3): set langsung lalu picu event
+        loc.evaluate(_SELECT_JS, value, timeout=s.timeout_ms)
+
+
+def _select2(s, loc, value):
+    """Buka dropdown Select2 di sebelah <select>, cari (bila ada kolom cari), lalu klik opsi dengan teks yang sama persis."""
+    loc.locator("xpath=following-sibling::*[contains(@class,'select2-container')]").first.locator(
+        ".select2-selection").first.click(timeout=s.timeout_ms)
+    search = s.page.locator(".select2-container--open .select2-search__field").first
+    if search.is_visible():
+        search.fill(value)
+    opts = s.page.locator(".select2-container--open .select2-results__option[role=option]")
+    try:  # hasil AJAX datang belakangan: tunggu opsi persis dulu, baru longgarkan ke "mengandung teks"
+        opts.filter(has_text=re.compile(rf"^\s*{re.escape(value)}\s*$")).first.click(timeout=min(s.timeout_ms, 3000))
+    except PlaywrightTimeout:
+        opts.filter(has_text=value).first.click(timeout=s.timeout_ms)
 
 
 @action("check")

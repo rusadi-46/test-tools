@@ -47,7 +47,7 @@ HELP: dict[str, tuple[str, str]] = {
     "double_click": ("Klik dua kali pada elemen.", "Target: css=.kartu"),
     "fill": ("Isi kolom input (menimpa isi lama). Nilai rahasia: ${env:UAT_PASSWORD}.", "Target: label=Email  Nilai: a@b.com"),
     "type": ("Ketik per karakter (untuk kolom yang bereaksi pada tiap ketukan).", "Target: placeholder=Cari  Nilai: sepatu"),
-    "select": ("Pilih opsi dropdown berdasarkan teks atau value.", "Target: label=Kota  Nilai: Bandung"),
+    "select": ("Pilih opsi dropdown berdasarkan teks atau value. Juga untuk Select2, Chosen, dan bootstrap-select: Target = <select> aslinya, Nilai = teks opsi.", "Target: label=Kota  Nilai: Bandung"),
     "check": ("Centang checkbox / radio.", "Target: label=Setuju"),
     "uncheck": ("Hapus centang checkbox.", "Target: label=Setuju"),
     "hover": ("Arahkan kursor ke elemen (mis. membuka menu).", "Target: teks=Produk"),
