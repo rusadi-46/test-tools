@@ -305,6 +305,8 @@ def _select(s, target, value):
 
 def _select2(s, loc, value):
     """Buka dropdown Select2 di sebelah <select>, cari (bila ada kolom cari), lalu klik opsi dengan teks yang sama persis."""
+    value = loc.evaluate("(el, v) => { const o = [...el.options].find((x) => x.value === v || x.text.trim() === v); return o ? o.text.trim() : v; }",
+                         value, timeout=s.timeout_ms)  # value internal -> teks opsi yang tampil di dropdown
     loc.locator("xpath=following-sibling::*[contains(@class,'select2-container')]").first.locator(
         ".select2-selection").first.click(timeout=s.timeout_ms)
     search = s.page.locator(".select2-container--open .select2-search__field").first

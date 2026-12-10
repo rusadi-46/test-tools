@@ -25,9 +25,10 @@ PASSWORD_VAR, SECRET_VAR = "${env:UAT_PASSWORD}", "${env:UAT_SECRET}"
 class Recorder:
     """Konversi event -> step. Thread-safe: callback browser dan polling UI datang dari thread berbeda."""
 
-    def __init__(self, base_url: str = "", auto_assert: bool = True) -> None:
+    def __init__(self, base_url: str = "", auto_assert: bool = True, select_by_value: bool = False) -> None:
         self.base_url = base_url.rstrip("/")
         self.auto_assert = auto_assert
+        self.select_by_value = select_by_value  # dropdown dicatat dengan value internal (bukan teks) bila opsi punya value
         self.steps: list[dict] = []
         self._lock = threading.Lock()
         self._seq = 0
@@ -95,7 +96,9 @@ class Recorder:
 
     def _on_select(self, ev) -> None:
         t, alts, amb = self._choose(ev)
-        self._add("select", t, ev.get("value", ""), f"Pilih {ev.get('value', '')}", alts, amb)
+        text = ev.get("value", "")
+        value = ev.get("optValue") if self.select_by_value and ev.get("optValue") else text
+        self._add("select", t, value, f"Pilih {text}", alts, amb)
 
     def _on_check(self, ev) -> None:
         t, alts, amb = self._choose(ev)
@@ -177,7 +180,7 @@ class RecorderManager:
             cur = self._sessions.get(self._active) if self._active else None
             return cur.id if cur and cur.status in ("starting", "recording") else None
 
-    def start(self, start_url: str, base_url: str = "", auto_assert: bool = True, headed: bool = True) -> str:
+    def start(self, start_url: str, base_url: str = "", auto_assert: bool = True, headed: bool = True, select_by_value: bool = False) -> str:
         url = resolve_url(base_url, start_url)  # hanya http/https
         with self._lock:
             cur = self._sessions.get(self._active) if self._active else None
@@ -185,7 +188,7 @@ class RecorderManager:
                 raise Busy(cur.id)
             import uuid
             sid = uuid.uuid4().hex
-            sess = RecordingSession(sid, Recorder(base_url or _origin(url), auto_assert))
+            sess = RecordingSession(sid, Recorder(base_url or _origin(url), auto_assert, select_by_value))
             self._sessions[sid] = sess
             self._active = sid
         sess.thread = threading.Thread(target=self._work, args=(sess, url, headed), name=f"rec-{sid[:8]}", daemon=True)
