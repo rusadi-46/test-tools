@@ -90,26 +90,62 @@ const uatCommit = guard(async () => {
   $("uatPreview").hidden = true; uat.id = null;
   await uatProjects();
 });
+/* Tabel project gaya Vuexy: baris project + child row per suite. Status buka/tutup disimpan di localStorage;
+   tanpa catatan, hanya project tunggal yang terbuka. */
+const uatOpenSet = () => { try { return new Set(JSON.parse(localStorage.getItem("uatProjOpen") || "null") || []); } catch { return new Set(); } };
+const uatSaveOpen = () => localStorage.setItem("uatProjOpen", JSON.stringify([...document.querySelectorAll("#uatProjects tr.uat-prow.is-open")].map((r) => r.dataset.id)));
+const AV_COLORS = ["primary", "success", "info", "warning"];
+const uatInitials = (name) => (name.match(/[A-Za-z0-9]+/g) || ["?"]).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+function uatSetOpen(row, on) {
+  row.classList.toggle("is-open", on);
+  const tg = row.querySelector("[data-toggle]");
+  tg.setAttribute("aria-expanded", on);
+  tg.firstElementChild.className = `ti ti-chevron-${on ? "up" : "down"}`;
+  document.querySelectorAll(`#uatProjects tr.uat-crow[data-p="${CSS.escape(row.dataset.id)}"]`).forEach((r) => { r.hidden = !on; });
+}
 const uatProjects = guard(async () => {
   const ps = await uatFetch("/projects");
   $("uatProjCount").textContent = ps.length;
-  const netBadges = (n) => (n?.proxy?.server ? '<span class="badge bg-label-info" title="Proxy aktif"><i class="ti ti-route me-1" aria-hidden="true"></i>proxy</span>' : "")
-    + (n?.cookies?.length ? `<span class="badge bg-label-info" title="Cookies login"><i class="ti ti-cookie me-1" aria-hidden="true"></i>${n.cookies.length} cookie</span>` : "");
-  $("uatProjects").innerHTML = ps.length ? ps.map((p) => `<article class="uat-proj">
-    <header class="uat-proj-head"><span class="avatar bg-label-primary"><i class="ti ti-folder" aria-hidden="true"></i></span>
-      <div class="min-w-0 me-auto"><div class="fw-semibold text-break">${esc(p.name)}</div>
-        <div class="small text-muted text-break">${p.base_url ? esc(p.base_url) : "tanpa URL dasar"}</div></div>
-      <button type="button" class="btn btn-label-danger btn-sm" data-del-project="${esc(p.id)}" data-name="${esc(p.name)}" aria-label="Hapus project ${esc(p.name)}" title="Hapus project"><i class="ti ti-trash" aria-hidden="true"></i></button></header>
-    ${netBadges(p.network) ? `<div class="d-flex flex-wrap gap-1 px-3 pb-2">${netBadges(p.network)}</div>` : ""}
-    <ul class="uat-proj-suites">${p.suites.length ? p.suites.map((s) => `<li><i class="ti ti-table text-muted" aria-hidden="true"></i>
-      <span class="me-auto text-break">${esc(s.name)}</span><span class="badge bg-label-secondary">${s.cases} case</span>
-      <button type="button" class="btn btn-icon btn-sm btn-text-danger" data-del-suite="${esc(s.id)}" data-name="${esc(s.name)}" aria-label="Hapus suite ${esc(s.name)}" title="Hapus suite"><i class="ti ti-x" aria-hidden="true"></i></button></li>`).join("")
-      : '<li class="text-muted small">Belum ada suite.</li>'}</ul></article>`).join("")
+  $("uatProjTools").hidden = ps.length < 2;
+  const saved = localStorage.getItem("uatProjOpen") !== null, open = uatOpenSet();
+  const netBadges = (n) => (n?.proxy?.server ? '<span class="badge bg-label-info"><i class="ti ti-route me-1" aria-hidden="true"></i>proxy</span>' : "")
+    + (n?.cookies?.length ? `<span class="badge bg-label-info"><i class="ti ti-cookie me-1" aria-hidden="true"></i>${n.cookies.length} cookie</span>` : "");
+  const del = (attr, id, name, label) => `<button type="button" class="btn btn-sm btn-label-danger" ${attr}="${esc(id)}" data-name="${esc(name)}" aria-label="Hapus ${label} ${esc(name)}" title="Hapus ${label}"><i class="ti ti-trash" aria-hidden="true"></i></button>`;
+  const rows = ps.map((p, n) => {
+    const isOpen = saved ? open.has(p.id) : ps.length === 1;
+    const cases = p.suites.reduce((a, s) => a + s.cases, 0), net = netBadges(p.network);
+    const proj = `<tr class="uat-prow${isOpen ? " is-open" : ""}" data-id="${esc(p.id)}">
+      <td class="uat-c-tg"><button type="button" class="btn btn-sm btn-label-primary" data-toggle aria-expanded="${isOpen}" aria-label="Tampilkan suite ${esc(p.name)}" title="Tampilkan suite"><i class="ti ti-chevron-${isOpen ? "up" : "down"}" aria-hidden="true"></i></button></td>
+      <td><div class="d-flex flex-nowrap align-items-center gap-3"><span class="uat-av bg-label-${AV_COLORS[n % AV_COLORS.length]}" aria-hidden="true">${esc(uatInitials(p.name))}</span>
+        <div class="min-w-0"><div class="fw-medium text-heading text-break">${esc(p.name)}</div>
+          <div class="small text-muted text-break">${p.base_url ? esc(p.base_url) : "tanpa URL dasar"}</div>
+          <div class="d-sm-none small text-muted mt-1">${p.suites.length} suite${net ? ` · ${net}` : ""}</div></div></div></td>
+      <td class="text-end d-none d-sm-table-cell"><span class="badge bg-label-secondary">${p.suites.length}</span></td>
+      <td class="text-end"><span class="badge bg-label-primary">${cases}</span></td>
+      <td class="d-none d-md-table-cell"><div class="d-flex flex-wrap gap-1">${net || '<span class="text-muted">–</span>'}</div></td>
+      <td class="text-end">${del("data-del-project", p.id, p.name, "project")}</td></tr>`;
+    const kids = p.suites.length ? p.suites.map((s) => `<tr class="uat-crow" data-p="${esc(p.id)}"${isOpen ? "" : " hidden"}>
+      <td></td><td><div class="d-flex flex-nowrap align-items-center gap-2 ps-1"><i class="ti ti-corner-down-right text-muted" aria-hidden="true"></i><i class="ti ti-table uat-ico" aria-hidden="true"></i><span class="text-break">${esc(s.name)}</span></div></td>
+      <td class="d-none d-sm-table-cell"></td><td class="text-end">${s.cases}</td><td class="d-none d-md-table-cell"></td>
+      <td class="text-end">${del("data-del-suite", s.id, s.name, "suite")}</td></tr>`).join("")
+      : `<tr class="uat-crow" data-p="${esc(p.id)}"${isOpen ? "" : " hidden"}><td></td><td colspan="5" class="text-muted small">Belum ada suite.</td></tr>`;
+    return proj + kids;
+  }).join("");
+  $("uatProjects").innerHTML = ps.length ? `<div class="table-responsive"><table class="table table-hover uat-ptable mb-0">
+    <thead class="table-light"><tr><th class="uat-c-tg"><span class="visually-hidden">Buka</span></th><th>Project</th><th class="text-end d-none d-sm-table-cell">Suite</th><th class="text-end">Case</th><th class="d-none d-md-table-cell">Info</th><th class="text-end">Aksi</th></tr></thead>
+    <tbody class="table-border-bottom-0">${rows}</tbody></table></div>`
     : '<div class="empty-state w-100"><i class="ti ti-folder-off d-block fs-1 mb-1" aria-hidden="true"></i>Belum ada project. Impor file Excel di atas.</div>';
 });
+const uatSetAll = (on) => { document.querySelectorAll("#uatProjects tr.uat-prow").forEach((r) => uatSetOpen(r, on)); uatSaveOpen(); };
+$("uatProjOpenAll").addEventListener("click", () => uatSetAll(true));
+$("uatProjCloseAll").addEventListener("click", () => uatSetAll(false));
 $("uatProjects").addEventListener("click", guard(async (ev) => {
   const bp = ev.target.closest("[data-del-project]"), bs = ev.target.closest("[data-del-suite]");
-  if (!bp && !bs) return;
+  if (!bp && !bs) {  // klik pada baris project (selain tombol) membuka/menutup suite-nya
+    const row = ev.target.closest("tr.uat-prow");
+    if (row) { uatSetOpen(row, !row.classList.contains("is-open")); uatSaveOpen(); }
+    return;
+  }
   const msg = bp ? `Hapus project "${bp.dataset.name}" beserta semua suite, test case, riwayat run, bukti, dan baseline-nya? Tidak bisa dikembalikan.`
     : `Hapus suite "${bs.dataset.name}" beserta test case, riwayat run, dan buktinya? Tidak bisa dikembalikan.`;
   if (!confirm(msg)) return;

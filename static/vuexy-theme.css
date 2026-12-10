@@ -363,14 +363,22 @@ details.exc summary { cursor:pointer; font-size:.875rem; }
 .uat-savebar { background:#f8f7fa; border:1px solid #efeff1; border-radius:.5rem; padding:1rem; margin-bottom:1rem; }
 .uat-sheet-head:has(.uat-pick:not(:disabled)) { cursor:default; }
 .uat-sheet:not(.is-off) { border-color:#c9c3f8; }
-.uat-projects { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap:1rem; }
-.uat-proj { border:1px solid #e6e5e8; border-radius:.5rem; background:#fff; min-width:0; display:flex; flex-direction:column; }
-.uat-proj-head { display:flex; align-items:center; gap:.75rem; padding:.85rem 1rem; }
-.uat-proj-suites { list-style:none; margin:0; padding:0 0 .35rem; border-top:1px solid #efeff1; }
-.uat-proj-suites li { display:flex; align-items:center; gap:.5rem; padding:.4rem 1rem; font-size:.875rem; min-height:2.5rem; }
-.uat-proj-suites li + li { border-top:1px solid #f5f4f7; }
-.uat-proj-suites .btn-text-danger { color:#a5a3ae; width:2rem; height:2rem; padding:0; }
-.uat-proj-suites .btn-text-danger:hover, .uat-proj-suites .btn-text-danger:focus-visible { color:#ea5455; background:#fce8e8; }
+/* Tabel project (pola tabel Vuexy: thead table-light, avatar inisial bulat, badge label, aksi ikon bulat) */
+#uatProjects > .empty-state, #uatProjects > span { display:block; padding:1.5rem; }
+.uat-ptable > :not(caption) > * > * { padding:.75rem 1rem; vertical-align:middle; }
+.uat-ptable thead th { font-size:.8125rem; letter-spacing:.2px; }
+.uat-ptable .uat-c-tg { width:3rem; padding-right:0; }
+.uat-ptable .uat-prow { cursor:pointer; }
+.uat-ptable .uat-prow.is-open > td { background:#f8f7fa; }
+.uat-ptable .uat-crow > td { background:#fcfcfd; font-size:.875rem; border-bottom-color:#f0eff2; }
+.uat-ptable .uat-crow:last-child > td, .uat-ptable tbody tr:last-child > td { border-bottom:0; }
+.uat-ptable .text-heading { color:#444050; }
+.uat-ptable .uat-ico { color:#a5a3ae; }
+.min-w-0 { min-width:0; }
+.uat-av { flex:none; width:2.125rem; height:2.125rem; border-radius:50%; display:grid; place-items:center; font-size:.8125rem; font-weight:500; }
+.uat-ptable .btn-sm { min-width:2.25rem; }
+.uat-crow .btn-sm { --bs-btn-padding-y:.2rem; }
+@media (max-width: 575.98px) { .uat-ptable > :not(caption) > * > * { padding:.65rem .6rem; } }
 .min-w-0 { min-width:0; }
 
 /* UAT: daftar case + editor step */
