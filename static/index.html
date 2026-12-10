@@ -255,27 +255,41 @@
         <div class="row g-4">
           <div class="col-12">
             <div class="card">
-              <div class="card-header pb-2"><h5 class="card-title mb-0">Impor UAT Script (Excel)</h5>
-                <div class="text-muted small mt-1">Format dikenali otomatis per sheet (kolom Aksi/Target/Nilai atau tabel manual Description &amp; Expected). Hasil bisa dikoreksi lewat mapping kolom sebelum disimpan.</div></div>
+              <div class="card-header pb-2 d-flex flex-nowrap gap-3 align-items-start"><span class="uat-stepno">1</span>
+                <div class="min-w-0"><h5 class="card-title mb-0">Impor UAT Script (Excel)</h5>
+                <div class="text-muted small mt-1">Format dikenali otomatis per sheet (kolom Aksi/Target/Nilai atau tabel manual Description &amp; Expected). Hasil bisa dikoreksi lewat mapping kolom sebelum disimpan.</div></div></div>
               <div class="card-body">
-                <div class="row g-2 align-items-end">
-                  <div class="col-12 col-md"><label class="form-label" for="uatFile">File .xlsx (maks 20 MB)</label>
-                    <input type="file" class="form-control" id="uatFile" accept=".xlsx"></div>
-                  <div class="col-12 col-md-auto"><button class="btn btn-primary w-100" id="uatUpload" type="button"><i class="ti ti-upload me-1" aria-hidden="true"></i>Unggah &amp; pratinjau</button></div>
+                <div class="row g-3 align-items-stretch">
+                  <div class="col-12 col-md">
+                    <label class="uat-drop" id="uatDrop" for="uatFile">
+                      <i class="ti ti-file-spreadsheet" aria-hidden="true"></i>
+                      <span class="uat-drop-title" id="uatFileName">Pilih file .xlsx atau seret ke sini</span>
+                      <span class="small text-muted" id="uatFileHint">Maksimal 20 MB</span>
+                      <input type="file" class="visually-hidden" id="uatFile" accept=".xlsx">
+                    </label></div>
+                  <div class="col-12 col-md-auto d-flex"><button class="btn btn-primary w-100 align-self-center px-4" id="uatUpload" type="button" disabled><i class="ti ti-upload me-1" aria-hidden="true"></i>Unggah &amp; pratinjau</button></div>
                 </div>
               </div>
             </div>
           </div>
           <div class="col-12" id="uatPreview" hidden>
             <div class="card">
-              <div class="card-header pb-2"><h5 class="card-title mb-0">Pratinjau</h5><div class="text-muted small mt-1" id="uatSummary"></div></div>
+              <div class="card-header pb-2 d-flex flex-nowrap gap-3 align-items-start"><span class="uat-stepno">2</span>
+                <div class="min-w-0"><h5 class="card-title mb-0">Pratinjau &amp; simpan</h5><div class="text-muted small mt-1" id="uatSummary"></div></div></div>
               <div class="card-body">
-                <div class="row g-2 mb-3">
-                  <div class="col-12 col-sm-6 col-lg-4"><label class="form-label" for="uatProject">Nama project</label><input class="form-control" id="uatProject" maxlength="200" placeholder="mis. B2C PWA"></div>
-                  <div class="col-12 col-sm-6 col-lg-5"><label class="form-label" for="uatBaseUrl">URL website (opsional)</label><input class="form-control" id="uatBaseUrl" maxlength="500" placeholder="https://staging.example.com"></div>
-                  <div class="col-12 col-lg-3 d-flex align-items-end gap-2">
-                    <button class="btn btn-label-secondary flex-fill" id="uatRepreview" type="button">Terapkan mapping</button>
-                    <button class="btn btn-primary flex-fill" id="uatCommit" type="button">Simpan</button></div>
+                <div class="uat-savebar">
+                  <div class="row g-3 align-items-end">
+                    <div class="col-12 col-md-6 col-xl-4"><label class="form-label" for="uatProject">Nama project</label><input class="form-control" id="uatProject" maxlength="200" placeholder="mis. B2C PWA"></div>
+                    <div class="col-12 col-md-6 col-xl-4"><label class="form-label" for="uatBaseUrl">URL website (opsional)</label><input class="form-control" id="uatBaseUrl" maxlength="500" placeholder="https://staging.example.com"></div>
+                    <div class="col-12 col-xl-4 d-flex gap-2">
+                      <button class="btn btn-label-secondary flex-fill" id="uatRepreview" type="button">Terapkan mapping</button>
+                      <button class="btn btn-primary flex-fill" id="uatCommit" type="button"><i class="ti ti-device-floppy me-1" aria-hidden="true"></i>Simpan</button></div>
+                  </div>
+                </div>
+                <div class="d-flex align-items-center gap-2 mb-2">
+                  <span class="small fw-medium me-auto">Sheet yang diimpor</span>
+                  <button class="btn btn-sm btn-link p-0" id="uatPickAll" type="button">Pilih semua</button><span class="text-muted">·</span>
+                  <button class="btn btn-sm btn-link p-0" id="uatPickNone" type="button">Kosongkan</button>
                 </div>
                 <div class="uat-sheets" id="uatSheets"></div>
               </div>
@@ -283,8 +297,9 @@
           </div>
           <div class="col-12">
             <div class="card">
-              <div class="card-header pb-2"><h5 class="card-title mb-0">Project tersimpan</h5></div>
-              <div class="card-body" id="uatProjects"><span class="text-muted small">Memuat…</span></div>
+              <div class="card-header pb-2 d-flex flex-nowrap gap-3 align-items-center"><span class="uat-stepno">3</span>
+                <h5 class="card-title mb-0 me-auto">Project tersimpan <span class="badge bg-label-secondary ms-1" id="uatProjCount">0</span></h5></div>
+              <div class="card-body"><div class="uat-projects" id="uatProjects"><span class="text-muted small">Memuat…</span></div></div>
             </div>
           </div>
         </div>

@@ -350,6 +350,29 @@ details.exc summary { cursor:pointer; font-size:.875rem; }
 .uat-cell { max-width:28rem; min-width:8rem; white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
 @media (max-width: 575.98px) { .uat-sheet-head, .uat-sheet-body { padding:.6rem .7rem; } .uat-cell { max-width:14rem; } }
 
+/* UAT impor: nomor langkah, zona unggah, bar simpan, kartu project */
+.uat-stepno { flex:none; width:1.9rem; height:1.9rem; border-radius:50%; display:grid; place-items:center; background:#e9e7fd; color:#7367f0; font-weight:600; font-size:.875rem; }
+.uat-drop { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; height:100%; min-height:7.5rem; padding:1rem; text-align:center; cursor:pointer;
+  border:2px dashed #cfccd8; border-radius:.5rem; background:#faf9fc; transition:border-color .15s, background .15s; }
+.uat-drop > .ti { font-size:2rem; color:#a5a3ae; }
+.uat-drop:hover, .uat-drop.is-over, .uat-drop:focus-within { border-color:#7367f0; background:#f3f1fe; }
+.uat-drop:focus-within { outline:2px solid #7367f0; outline-offset:2px; }
+.uat-drop.has-file { border-style:solid; border-color:#7367f0; background:#f3f1fe; }
+.uat-drop.has-file > .ti { color:#7367f0; }
+.uat-drop-title { font-weight:500; color:#444050; overflow-wrap:anywhere; }
+.uat-savebar { background:#f8f7fa; border:1px solid #efeff1; border-radius:.5rem; padding:1rem; margin-bottom:1rem; }
+.uat-sheet-head:has(.uat-pick:not(:disabled)) { cursor:default; }
+.uat-sheet:not(.is-off) { border-color:#c9c3f8; }
+.uat-projects { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap:1rem; }
+.uat-proj { border:1px solid #e6e5e8; border-radius:.5rem; background:#fff; min-width:0; display:flex; flex-direction:column; }
+.uat-proj-head { display:flex; align-items:center; gap:.75rem; padding:.85rem 1rem; }
+.uat-proj-suites { list-style:none; margin:0; padding:0 0 .35rem; border-top:1px solid #efeff1; }
+.uat-proj-suites li { display:flex; align-items:center; gap:.5rem; padding:.4rem 1rem; font-size:.875rem; min-height:2.5rem; }
+.uat-proj-suites li + li { border-top:1px solid #f5f4f7; }
+.uat-proj-suites .btn-text-danger { color:#a5a3ae; width:2rem; height:2rem; padding:0; }
+.uat-proj-suites .btn-text-danger:hover, .uat-proj-suites .btn-text-danger:focus-visible { color:#ea5455; background:#fce8e8; }
+.min-w-0 { min-width:0; }
+
 /* UAT: daftar case + editor step */
 .uat-caselist { max-height:70vh; overflow-y:auto; border-top:1px solid #efeff1; }
 .uat-case { display:block; width:100%; text-align:left; background:#fff; border:0; border-bottom:1px solid #efeff1; padding:.6rem 1rem; min-height:44px; color:inherit; }
@@ -493,3 +516,5 @@ body.lb-open { overflow:hidden; }
 .lv-page { overflow-wrap:anywhere; }
 @media (prefers-reduced-motion: reduce) { .lb-stage img { transition:none; } }
 .lb-video { max-width:100%; max-height:100%; margin:auto; background:#000; border-radius:.25rem; }
+#uatPickAll, #uatPickNone { color:#7367f0; text-decoration:none; font-size:.8125rem; }
+#uatPickAll:hover, #uatPickNone:hover { text-decoration:underline; color:#675dd8; }

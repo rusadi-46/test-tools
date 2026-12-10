@@ -92,11 +92,20 @@ const uatCommit = guard(async () => {
 });
 const uatProjects = guard(async () => {
   const ps = await uatFetch("/projects");
-  $("uatProjects").innerHTML = ps.length ? ps.map((p) => `<div class="mb-3"><div class="d-flex align-items-center gap-2"><div class="fw-semibold me-auto">${esc(p.name)} ${p.base_url ? `<span class="text-muted small">${esc(p.base_url)}</span>` : ""}</div>
-    <button type="button" class="btn btn-label-danger btn-sm" data-del-project="${esc(p.id)}" data-name="${esc(p.name)}" aria-label="Hapus project ${esc(p.name)}"><i class="ti ti-trash" aria-hidden="true"></i></button></div>
-    <div class="d-flex flex-wrap gap-1 mt-1">${p.suites.map((s) => `<span class="badge bg-label-secondary d-inline-flex align-items-center gap-1">${esc(s.name)} · ${s.cases}
-      <button type="button" class="btn-close" style="font-size:.5rem" data-del-suite="${esc(s.id)}" data-name="${esc(s.name)}" aria-label="Hapus suite ${esc(s.name)}"></button></span>`).join("")}</div></div>`).join("")
-    : '<span class="text-muted small">Belum ada project. Impor file Excel di atas.</span>';
+  $("uatProjCount").textContent = ps.length;
+  const netBadges = (n) => (n?.proxy?.server ? '<span class="badge bg-label-info" title="Proxy aktif"><i class="ti ti-route me-1" aria-hidden="true"></i>proxy</span>' : "")
+    + (n?.cookies?.length ? `<span class="badge bg-label-info" title="Cookies login"><i class="ti ti-cookie me-1" aria-hidden="true"></i>${n.cookies.length} cookie</span>` : "");
+  $("uatProjects").innerHTML = ps.length ? ps.map((p) => `<article class="uat-proj">
+    <header class="uat-proj-head"><span class="avatar bg-label-primary"><i class="ti ti-folder" aria-hidden="true"></i></span>
+      <div class="min-w-0 me-auto"><div class="fw-semibold text-break">${esc(p.name)}</div>
+        <div class="small text-muted text-break">${p.base_url ? esc(p.base_url) : "tanpa URL dasar"}</div></div>
+      <button type="button" class="btn btn-label-danger btn-sm" data-del-project="${esc(p.id)}" data-name="${esc(p.name)}" aria-label="Hapus project ${esc(p.name)}" title="Hapus project"><i class="ti ti-trash" aria-hidden="true"></i></button></header>
+    ${netBadges(p.network) ? `<div class="d-flex flex-wrap gap-1 px-3 pb-2">${netBadges(p.network)}</div>` : ""}
+    <ul class="uat-proj-suites">${p.suites.length ? p.suites.map((s) => `<li><i class="ti ti-table text-muted" aria-hidden="true"></i>
+      <span class="me-auto text-break">${esc(s.name)}</span><span class="badge bg-label-secondary">${s.cases} case</span>
+      <button type="button" class="btn btn-icon btn-sm btn-text-danger" data-del-suite="${esc(s.id)}" data-name="${esc(s.name)}" aria-label="Hapus suite ${esc(s.name)}" title="Hapus suite"><i class="ti ti-x" aria-hidden="true"></i></button></li>`).join("")
+      : '<li class="text-muted small">Belum ada suite.</li>'}</ul></article>`).join("")
+    : '<div class="empty-state w-100"><i class="ti ti-folder-off d-block fs-1 mb-1" aria-hidden="true"></i>Belum ada project. Impor file Excel di atas.</div>';
 });
 $("uatProjects").addEventListener("click", guard(async (ev) => {
   const bp = ev.target.closest("[data-del-project]"), bs = ev.target.closest("[data-del-suite]");
@@ -109,6 +118,20 @@ $("uatProjects").addEventListener("click", guard(async (ev) => {
   await uatProjects();
 }));
 
+/* Zona unggah: nama file tampil, tombol aktif hanya bila ada file, dan bisa drag & drop. */
+function uatPicked() {
+  const f = $("uatFile").files[0];
+  $("uatFileName").textContent = f ? f.name : "Pilih file .xlsx atau seret ke sini";
+  $("uatFileHint").textContent = f ? `${(f.size / 1024 / 1024).toFixed(2)} MB · klik untuk mengganti` : "Maksimal 20 MB";
+  $("uatDrop").classList.toggle("has-file", !!f); $("uatUpload").disabled = !f;
+}
+$("uatFile").addEventListener("change", uatPicked);
+["dragenter", "dragover"].forEach((t) => $("uatDrop").addEventListener(t, (ev) => { ev.preventDefault(); $("uatDrop").classList.add("is-over"); }));
+["dragleave", "drop"].forEach((t) => $("uatDrop").addEventListener(t, (ev) => { ev.preventDefault(); $("uatDrop").classList.remove("is-over"); }));
+$("uatDrop").addEventListener("drop", (ev) => { if (ev.dataTransfer.files.length) { $("uatFile").files = ev.dataTransfer.files; uatPicked(); } });
+const uatPickAll = (on) => document.querySelectorAll("#uatSheets .uat-pick:not(:disabled)").forEach((c) => { c.checked = on; c.closest(".uat-sheet").classList.toggle("is-off", !on); });
+$("uatPickAll").addEventListener("click", () => uatPickAll(true));
+$("uatPickNone").addEventListener("click", () => uatPickAll(false));
 $("uatUpload").addEventListener("click", uatUpload);
 $("uatRepreview").addEventListener("click", uatRepreview);
 $("uatCommit").addEventListener("click", uatCommit);
