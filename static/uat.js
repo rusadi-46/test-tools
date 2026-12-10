@@ -92,10 +92,22 @@ const uatCommit = guard(async () => {
 });
 const uatProjects = guard(async () => {
   const ps = await uatFetch("/projects");
-  $("uatProjects").innerHTML = ps.length ? ps.map((p) => `<div class="mb-3"><div class="fw-semibold">${esc(p.name)} ${p.base_url ? `<span class="text-muted small">${esc(p.base_url)}</span>` : ""}</div>
-    <div class="d-flex flex-wrap gap-1 mt-1">${p.suites.map((s) => `<span class="badge bg-label-secondary">${esc(s.name)} · ${s.cases}</span>`).join("")}</div></div>`).join("")
+  $("uatProjects").innerHTML = ps.length ? ps.map((p) => `<div class="mb-3"><div class="d-flex align-items-center gap-2"><div class="fw-semibold me-auto">${esc(p.name)} ${p.base_url ? `<span class="text-muted small">${esc(p.base_url)}</span>` : ""}</div>
+    <button type="button" class="btn btn-label-danger btn-sm" data-del-project="${esc(p.id)}" data-name="${esc(p.name)}" aria-label="Hapus project ${esc(p.name)}"><i class="ti ti-trash" aria-hidden="true"></i></button></div>
+    <div class="d-flex flex-wrap gap-1 mt-1">${p.suites.map((s) => `<span class="badge bg-label-secondary d-inline-flex align-items-center gap-1">${esc(s.name)} · ${s.cases}
+      <button type="button" class="btn-close" style="font-size:.5rem" data-del-suite="${esc(s.id)}" data-name="${esc(s.name)}" aria-label="Hapus suite ${esc(s.name)}"></button></span>`).join("")}</div></div>`).join("")
     : '<span class="text-muted small">Belum ada project. Impor file Excel di atas.</span>';
 });
+$("uatProjects").addEventListener("click", guard(async (ev) => {
+  const bp = ev.target.closest("[data-del-project]"), bs = ev.target.closest("[data-del-suite]");
+  if (!bp && !bs) return;
+  const msg = bp ? `Hapus project "${bp.dataset.name}" beserta semua suite, test case, riwayat run, bukti, dan baseline-nya? Tidak bisa dikembalikan.`
+    : `Hapus suite "${bs.dataset.name}" beserta test case, riwayat run, dan buktinya? Tidak bisa dikembalikan.`;
+  if (!confirm(msg)) return;
+  const r = await uatFetch(bp ? `/projects/${bp.dataset.delProject}` : `/suites/${bs.dataset.delSuite}`, { method: "DELETE" });
+  toast(`Terhapus${r.executions ? ` (termasuk ${r.executions} riwayat run)` : ""}`, "success");
+  await uatProjects();
+}));
 
 $("uatUpload").addEventListener("click", uatUpload);
 $("uatRepreview").addEventListener("click", uatRepreview);
@@ -153,6 +165,22 @@ function usShowUrl() {
   box.innerHTML = url ? `<i class="ti ${local ? "ti-alert-triangle" : "ti-world"}" aria-hidden="true"></i><span class="text-break">${esc(url)}</span>${local ? '<span class="small ms-2">alamat lokal: pastikan memang ini yang diuji</span>' : ""}`
     : '<i class="ti ti-alert-circle" aria-hidden="true"></i><span>Project belum punya URL dasar; step dengan path relatif akan gagal.</span>';
 }
+/* Proxy & cookies per project. Cookie ditulis "nama=nilai" per baris; nilai boleh mengandung "=" (hanya "=" pertama yang memisah). */
+function usShowNet() {
+  const n = usProject()?.network || {}, px = n.proxy || {};
+  $("netProxy").value = px.server || ""; $("netProxyUser").value = px.username || ""; $("netProxyPass").value = px.password || "";
+  $("netCookies").value = (n.cookies || []).map((c) => `${c.name}=${c.value}`).join("\n");
+}
+$("netSave").addEventListener("click", guard(async () => {
+  const p = usProject(); if (!p) throw new Error("pilih project dulu");
+  const cookies = $("netCookies").value.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+    const i = l.indexOf("="); if (i < 1) throw new Error(`baris cookie harus nama=nilai: "${l.slice(0, 40)}"`);
+    return { name: l.slice(0, i).trim(), value: l.slice(i + 1).trim() };
+  });
+  const proxy = { server: $("netProxy").value.trim(), username: $("netProxyUser").value.trim(), password: $("netProxyPass").value.trim() };
+  p.network = await uatFetch(`/projects/${p.id}/network`, { method: "PUT", json: { proxy, cookies } });
+  toast("Proxy & cookies tersimpan", "success");
+}));
 async function usEnsure() {
   if (!us.actions.length) us.actions = await uatFetch("/actions");
   await flowsLoad();
@@ -161,7 +189,7 @@ async function usEnsure() {
   psel.innerHTML = us.projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${p.suites.length} suite)</option>`).join("");
   if (curP && [...psel.options].some((o) => o.value === curP)) psel.value = curP;
   $("uatProjectCol").hidden = us.projects.length < 2;  // satu project: tidak perlu dipilih
-  usFillSuites($("uatSuiteSel").value || localStorage.getItem("uatSuite")); usShowUrl();
+  usFillSuites($("uatSuiteSel").value || localStorage.getItem("uatSuite")); usShowUrl(); usShowNet();
 }
 const usLoadSuite = guard(async () => {
   const id = $("uatSuiteSel").value;
@@ -259,7 +287,7 @@ const usGuardSwitch = (fn) => () => {
   }
   fn();
 };
-$("uatProjectSel").addEventListener("change", usGuardSwitch(() => { usFillSuites(); usLoadSuite(); }));
+$("uatProjectSel").addEventListener("change", usGuardSwitch(() => { usFillSuites(); usShowNet(); usLoadSuite(); }));
 $("uatSuiteSel").addEventListener("change", usGuardSwitch(usLoadSuite));
 $("uatCopyCmd").addEventListener("click", guard(async () => {
   if (!us.suite) throw new Error("pilih suite dulu");

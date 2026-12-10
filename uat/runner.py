@@ -19,7 +19,9 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Playwright, sync_playwright
 
 from . import store
-from .actions import REGISTRY, ActionError, Session, run_action
+from urllib.parse import urlparse
+
+from .actions import REGISTRY, ActionError, Session, expand_env, run_action
 from .catalog import ACTIONS
 
 log = logging.getLogger("uat.runner")
@@ -47,14 +49,38 @@ class RunConfig:
             raise ValueError(f"screenshots harus salah satu dari {SHOT_MODES}")
 
 
-def launch(pw: Playwright, cfg: RunConfig):
+def resolve_network(network: dict | None, base_url: str) -> tuple[dict | None, list[dict]]:
+    """Ubah pengaturan jaringan project jadi (proxy untuk launch, cookies untuk context). Nilai ${env:UAT_*} diisi saat ini juga.
+    Cookie dipasang untuk origin URL dasar; tanpa URL dasar cookie tidak bisa dipasang sehingga ditolak, bukan diabaikan diam-diam.
+    Chromium melewati proxy untuk localhost/127.0.0.1, jadi URL lokal tetap langsung."""
+    network = network or {}
+    proxy = None
+    if (network.get("proxy") or {}).get("server"):
+        px = network["proxy"]
+        proxy = {"server": expand_env(px["server"])}
+        if px.get("username"):
+            proxy["username"] = expand_env(px["username"])
+        if px.get("password"):
+            proxy["password"] = expand_env(px["password"])
+    cookies = []
+    if network.get("cookies"):
+        u = urlparse(base_url)
+        if not (u.scheme and u.netloc):
+            raise ActionError("cookie butuh URL dasar project yang valid (http/https)")
+        origin = f"{u.scheme}://{u.netloc}"
+        cookies = [{"name": c["name"], "value": expand_env(c["value"]), "url": origin} for c in network["cookies"]]
+    return proxy, cookies
+
+
+def launch(pw: Playwright, cfg: RunConfig, proxy: dict | None = None):
     """Chrome via channel; jika tidak terpasang, jatuh ke Chromium bawaan Playwright (dicatat di log)."""
+    extra = {"proxy": proxy} if proxy else {}
     if cfg.channel:
         try:
-            return pw.chromium.launch(channel=cfg.channel, headless=not cfg.headed)
+            return pw.chromium.launch(channel=cfg.channel, headless=not cfg.headed, **extra)
         except PlaywrightError as exc:
             log.warning("channel '%s' tidak bisa dibuka (%s); memakai Chromium", cfg.channel, str(exc).splitlines()[0])
-    return pw.chromium.launch(headless=not cfg.headed)
+    return pw.chromium.launch(headless=not cfg.headed, **extra)
 
 
 class Cancelled(Exception):
@@ -111,7 +137,7 @@ def make_evidence_dir(project_id: str, execution_id: str) -> Path:
 
 def run_case(browser, case: dict, cfg: RunConfig, base_url: str, evidence_dir: Path,
              on_event: Callable[[dict], None] = lambda e: None,
-             control: Control | None = None) -> tuple[dict, list[dict]]:
+             control: Control | None = None, cookies: list[dict] | None = None) -> tuple[dict, list[dict]]:
     """Return (hasil case, daftar evidence). Hasil: {status, duration_ms, steps:[...]} sesuai kolom tabel."""
     vid_opts = {}
     if cfg.video:
@@ -119,6 +145,8 @@ def run_case(browser, case: dict, cfg: RunConfig, base_url: str, evidence_dir: P
         vid_opts = {"record_video_dir": str(evidence_dir / "videos" / "_tmp"),
                     "record_video_size": {"width": 1024, "height": round(1024 * cfg.viewport[1] / cfg.viewport[0])}}
     ctx = browser.new_context(viewport={"width": cfg.viewport[0], "height": cfg.viewport[1]}, **vid_opts)
+    if cookies:
+        ctx.add_cookies(cookies)
     page = ctx.new_page()
     page.set_default_timeout(cfg.step_timeout_ms)
     sess = Session(page=page, base_url=base_url, timeout_ms=cfg.step_timeout_ms,
@@ -256,8 +284,9 @@ def run_suite(suite_id: str, cfg: RunConfig | None = None, case_ids: list[str] |
         cfg.live_preview = ev_dir / "live.jpg"
     status = "finished"
     try:
+        proxy, cookies = resolve_network(store.get_project_network(suite["project_id"]), suite["base_url"])
         with sync_playwright() as pw:
-            browser = launch(pw, cfg)
+            browser = launch(pw, cfg, proxy)
             try:
                 for case in cases:
                     if control is not None and control.stopped:
@@ -268,7 +297,7 @@ def run_suite(suite_id: str, cfg: RunConfig | None = None, case_ids: list[str] |
                              "error": "dihentikan pengguna", "note": "", "duration_ms": 0, "url": ""} for st in case["steps"]], [])
                         on_event({"type": "case_end", "case_id": case["id"], "status": CANCELLED})
                         continue
-                    res, evidence = run_case(browser, case, cfg, suite["base_url"], ev_dir, on_event, control)
+                    res, evidence = run_case(browser, case, cfg, suite["base_url"], ev_dir, on_event, control, cookies)
                     store.save_case_result(exec_id, case, res["status"], res["duration_ms"], res["steps"], evidence)
                     if control is not None and control.stopped:
                         status = "stopped"

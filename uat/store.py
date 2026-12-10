@@ -31,6 +31,8 @@ class Project(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
     name: Mapped[str] = mapped_column(String(200), unique=True)
     base_url: Mapped[str] = mapped_column(String(500), default="")
+    # {"proxy": {"server","username","password"}, "cookies": [{"name","value"}]}; nilai boleh ${env:UAT_*}
+    network: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     suites: Mapped[list["Suite"]] = relationship(cascade="all, delete-orphan")
 
@@ -209,9 +211,79 @@ def save_import(project_name: str, base_url: str, source_file: str, sheets: list
 
 def list_projects() -> list[dict]:
     with Session(engine()) as s:
-        return [{"id": p.id, "name": p.name, "base_url": p.base_url,
+        return [{"id": p.id, "name": p.name, "base_url": p.base_url, "network": p.network or {},
                  "suites": [{"id": su.id, "name": su.name, "cases": len(su.cases)} for su in p.suites]}
                 for p in s.scalars(select(Project).order_by(Project.created_at))]
+
+
+def get_project_network(project_id: str) -> dict:
+    with Session(engine()) as s:
+        p = s.get(Project, project_id)
+        return dict(p.network or {}) if p else {}
+
+
+def set_project_network(project_id: str, network: dict) -> bool:
+    with Session(engine()) as s, s.begin():
+        p = s.get(Project, project_id)
+        if p is None:
+            return False
+        p.network = network
+        return True
+
+
+def _purge_suite(s: Session, su: "Suite") -> list[str]:
+    """Hapus suite beserta seluruh execution, hasil, dan bukti miliknya. Return id execution yang terhapus."""
+    ex_ids = list(s.scalars(select(Execution.id).where(Execution.suite_id == su.id)))
+    for eid in ex_ids:
+        s.execute(Evidence.__table__.delete().where(Evidence.execution_id == eid))
+        for cr in s.scalars(select(CaseResult).where(CaseResult.execution_id == eid)):
+            s.delete(cr)  # cascade ke StepResultRow
+        s.flush()
+        s.delete(s.get(Execution, eid))
+    s.delete(su)
+    return ex_ids
+
+
+def suite_scope(suite_id: str) -> dict | None:
+    """Ringkasan dampak hapus suite: project dan jumlah execution."""
+    with Session(engine()) as s:
+        su = s.get(Suite, suite_id)
+        if su is None:
+            return None
+        n = s.scalar(select(func.count()).select_from(Execution).where(Execution.suite_id == su.id))
+        return {"project_id": su.project_id, "suite_ids": [su.id], "executions": n}
+
+
+def project_scope(project_id: str) -> dict | None:
+    with Session(engine()) as s:
+        p = s.get(Project, project_id)
+        if p is None:
+            return None
+        ids = [su.id for su in p.suites]
+        n = s.scalar(select(func.count()).select_from(Execution).where(Execution.suite_id.in_(ids))) if ids else 0
+        return {"project_id": p.id, "suite_ids": ids, "executions": n}
+
+
+def delete_suite(suite_id: str) -> dict | None:
+    """Hapus suite + riwayat run-nya. Return {project_id, execution_ids} atau None bila tidak ada."""
+    with Session(engine()) as s, s.begin():
+        su = s.get(Suite, suite_id)
+        if su is None:
+            return None
+        pid = su.project_id
+        return {"project_id": pid, "execution_ids": _purge_suite(s, su)}
+
+
+def delete_project(project_id: str) -> dict | None:
+    with Session(engine()) as s, s.begin():
+        p = s.get(Project, project_id)
+        if p is None:
+            return None
+        ex_ids = [e for su in list(p.suites) for e in _purge_suite(s, su)]
+        s.flush()
+        s.expire(p)
+        s.delete(p)
+        return {"project_id": project_id, "execution_ids": ex_ids}
 
 
 def get_suite(suite_id: str) -> dict | None:

@@ -7,7 +7,7 @@ from openpyxl import Workbook
 
 from stresstest.app import app
 from uat import store
-from uat.importer import ImportError_, parse_workbook
+from uat.importer import Case, ImportError_, SheetResult, Step, parse_workbook
 
 
 def _wb(tmp_path: Path) -> Path:
@@ -149,3 +149,50 @@ def test_real_workbook_smoke():
     sheets = parse_workbook(REAL)
     manual = [s for s in sheets if s.kind == "manual"]
     assert manual and sum(len(s.cases) for s in manual) > 100
+
+
+def test_api_project_network_roundtrip_and_validation(client):
+    pid = store.save_import("PN", "http://a.test", "x.xlsx", [])["project_id"]
+    net = {"proxy": {"server": "http://px:3128", "username": "", "password": ""},
+           "cookies": [{"name": "sid", "value": "${env:UAT_S}"}]}
+    assert client.put(f"/api/uat/projects/{pid}/network", json=net).status_code == 200
+    assert client.get("/api/uat/projects").json()[0]["network"]["cookies"][0]["name"] == "sid"
+    bad_proxy = {"proxy": {"server": "ftp://x"}, "cookies": []}
+    assert client.put(f"/api/uat/projects/{pid}/network", json=bad_proxy).status_code == 400
+    bad_cookie = {"cookies": [{"name": "a b", "value": "1"}]}
+    assert client.put(f"/api/uat/projects/{pid}/network", json=bad_cookie).status_code == 422
+    assert client.put("/api/uat/projects/nope/network", json=net).status_code == 404
+
+
+def _seed_with_run(client, monkeypatch, tmp_path, name):
+    from uat import runner
+    monkeypatch.setattr(runner, "STORAGE", tmp_path / "storage")
+    sh = SheetResult(name="S1", kind="structured", cases=[Case(first_row=1, code="C1", name="n", expected="", steps=[Step(order=1, row=1, action="buka", target="", value="/", description="", implemented=True)], meta={})])
+    pid = store.save_import(name, "http://a.test", "x.xlsx", [sh])["project_id"]
+    suite = store.get_suite(client.get("/api/uat/projects").json()[0]["suites"][0]["id"])
+    eid = store.create_execution(suite["id"], False)
+    ev = runner.make_evidence_dir(pid, eid)
+    (ev / "screenshots" / "a.png").write_bytes(b"x")
+    case = suite["cases"][0]
+    store.save_case_result(eid, case, "PASSED", 1, [{"step_id": case["steps"][0]["id"], "position": 1, "action": "buka", "target": "", "value": "/",
+                                                     "description": "", "status": "PASSED", "error": "", "note": "", "duration_ms": 1, "url": ""}],
+                           [{"step_id": case["steps"][0]["id"], "kind": "screenshot", "path": "screenshots/a.png", "note": ""}])
+    store.finish_execution(eid, "finished")
+    return pid, suite["id"], eid, ev
+
+
+def test_api_delete_suite_removes_runs_and_files(client, monkeypatch, tmp_path):
+    pid, sid, eid, ev = _seed_with_run(client, monkeypatch, tmp_path, "D1")
+    r = client.delete(f"/api/uat/suites/{sid}")
+    assert r.status_code == 200 and r.json()["executions"] == 1
+    assert store.get_execution(eid) is None and not ev.exists()
+    assert client.get("/api/uat/projects").json()[0]["suites"] == []  # project tetap ada
+    assert client.delete(f"/api/uat/suites/{sid}").status_code == 404
+
+
+def test_api_delete_project_removes_everything(client, monkeypatch, tmp_path):
+    pid, sid, eid, ev = _seed_with_run(client, monkeypatch, tmp_path, "D2")
+    assert client.delete(f"/api/uat/projects/{pid}").status_code == 200
+    assert client.get("/api/uat/projects").json() == [] and store.get_execution(eid) is None
+    assert not (tmp_path / "storage" / "projects" / pid).exists()
+    assert client.delete(f"/api/uat/projects/{pid}").status_code == 404

@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import re
+import shutil
 import uuid
 from pathlib import Path
+from urllib.parse import urlparse
 
 from typing import Literal
 
@@ -110,6 +112,71 @@ def commit(upload_id: str, body: CommitIn, filename: str = Query("", max_length=
 @router.get("/projects")
 def projects() -> list[dict]:
     return store.list_projects()
+
+
+class ProxyIn(BaseModel):
+    server: str = Field("", max_length=500)
+    username: str = Field("", max_length=300)
+    password: str = Field("", max_length=300)  # disarankan ${env:UAT_PROXY_PASSWORD}
+
+
+class CookieIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200, pattern=r"^[^\s=;,]+$")
+    value: str = Field(max_length=4000)  # disarankan ${env:UAT_...} untuk cookie sesi
+
+
+class NetworkIn(BaseModel):
+    proxy: ProxyIn = ProxyIn()
+    cookies: list[CookieIn] = Field(default_factory=list, max_length=50)
+
+
+@router.put("/projects/{project_id}/network")
+def put_network(project_id: str, body: NetworkIn) -> dict:
+    if body.proxy.server and urlparse(body.proxy.server).scheme not in ("http", "https", "socks5"):
+        raise HTTPException(400, "proxy harus berformat http://host:port, https://host:port, atau socks5://host:port")
+    net = {"proxy": body.proxy.model_dump() if body.proxy.server else {}, "cookies": [c.model_dump() for c in body.cookies]}
+    if not store.set_project_network(project_id, net):
+        raise HTTPException(404, "project tidak ditemukan")
+    return net
+
+
+def _ensure_not_running(suite_ids: list[str]) -> None:
+    run = manager.active()
+    ex = store.get_execution(run.id) if run else None
+    if ex and ex["suite_id"] in suite_ids:
+        raise HTTPException(409, "masih ada execution yang berjalan untuk data ini; hentikan dulu")
+
+
+def _remove_evidence(project_id: str, execution_ids: list[str], whole_project: bool = False) -> None:
+    base = runner.STORAGE / "projects" / project_id
+    if whole_project:
+        shutil.rmtree(base, ignore_errors=True)
+        shutil.rmtree(runner.STORAGE / "baselines" / project_id, ignore_errors=True)
+        return
+    for eid in execution_ids:
+        shutil.rmtree(base / "executions" / eid, ignore_errors=True)
+
+
+@router.delete("/suites/{suite_id}")
+def delete_suite(suite_id: str) -> dict:
+    scope = store.suite_scope(suite_id)
+    if scope is None:
+        raise HTTPException(404, "suite tidak ditemukan")
+    _ensure_not_running(scope["suite_ids"])
+    res = store.delete_suite(suite_id)
+    _remove_evidence(res["project_id"], res["execution_ids"])
+    return {"deleted": suite_id, "executions": len(res["execution_ids"])}
+
+
+@router.delete("/projects/{project_id}")
+def delete_project(project_id: str) -> dict:
+    scope = store.project_scope(project_id)
+    if scope is None:
+        raise HTTPException(404, "project tidak ditemukan")
+    _ensure_not_running(scope["suite_ids"])
+    res = store.delete_project(project_id)
+    _remove_evidence(project_id, res["execution_ids"], whole_project=True)
+    return {"deleted": project_id, "executions": len(res["execution_ids"])}
 
 
 @router.get("/suites/{suite_id}")
@@ -220,12 +287,14 @@ class RecordIn(BaseModel):
     base_url: str = Field("", max_length=500)
     auto_assert: bool = True
     select_by_value: bool = False
+    project_id: str | None = None  # bila diisi, proxy dan cookies project dipakai saat merekam
 
 
 @router.post("/recordings")
 def start_recording(body: RecordIn) -> dict:
     try:
-        return {"recording_id": recorder.manager.start(body.start_url, body.base_url, body.auto_assert, select_by_value=body.select_by_value)}
+        return {"recording_id": recorder.manager.start(body.start_url, body.base_url, body.auto_assert, select_by_value=body.select_by_value,
+                                           network=store.get_project_network(body.project_id) if body.project_id else None)}
     except recorder.Busy as exc:
         raise HTTPException(409, {"message": "masih ada sesi rekam aktif", "active": str(exc)}) from exc
     except ActionError as exc:
