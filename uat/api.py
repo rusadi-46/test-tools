@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 import uuid
 from pathlib import Path
 from urllib.parse import urlparse
@@ -137,6 +138,45 @@ def put_network(project_id: str, body: NetworkIn) -> dict:
     if not store.set_project_network(project_id, net):
         raise HTTPException(404, "project tidak ditemukan")
     return net
+
+
+def _ensure_not_running(suite_ids: list[str]) -> None:
+    run = manager.active()
+    ex = store.get_execution(run.id) if run else None
+    if ex and ex["suite_id"] in suite_ids:
+        raise HTTPException(409, "masih ada execution yang berjalan untuk data ini; hentikan dulu")
+
+
+def _remove_evidence(project_id: str, execution_ids: list[str], whole_project: bool = False) -> None:
+    base = runner.STORAGE / "projects" / project_id
+    if whole_project:
+        shutil.rmtree(base, ignore_errors=True)
+        shutil.rmtree(runner.STORAGE / "baselines" / project_id, ignore_errors=True)
+        return
+    for eid in execution_ids:
+        shutil.rmtree(base / "executions" / eid, ignore_errors=True)
+
+
+@router.delete("/suites/{suite_id}")
+def delete_suite(suite_id: str) -> dict:
+    scope = store.suite_scope(suite_id)
+    if scope is None:
+        raise HTTPException(404, "suite tidak ditemukan")
+    _ensure_not_running(scope["suite_ids"])
+    res = store.delete_suite(suite_id)
+    _remove_evidence(res["project_id"], res["execution_ids"])
+    return {"deleted": suite_id, "executions": len(res["execution_ids"])}
+
+
+@router.delete("/projects/{project_id}")
+def delete_project(project_id: str) -> dict:
+    scope = store.project_scope(project_id)
+    if scope is None:
+        raise HTTPException(404, "project tidak ditemukan")
+    _ensure_not_running(scope["suite_ids"])
+    res = store.delete_project(project_id)
+    _remove_evidence(project_id, res["execution_ids"], whole_project=True)
+    return {"deleted": project_id, "executions": len(res["execution_ids"])}
 
 
 @router.get("/suites/{suite_id}")

@@ -92,10 +92,22 @@ const uatCommit = guard(async () => {
 });
 const uatProjects = guard(async () => {
   const ps = await uatFetch("/projects");
-  $("uatProjects").innerHTML = ps.length ? ps.map((p) => `<div class="mb-3"><div class="fw-semibold">${esc(p.name)} ${p.base_url ? `<span class="text-muted small">${esc(p.base_url)}</span>` : ""}</div>
-    <div class="d-flex flex-wrap gap-1 mt-1">${p.suites.map((s) => `<span class="badge bg-label-secondary">${esc(s.name)} · ${s.cases}</span>`).join("")}</div></div>`).join("")
+  $("uatProjects").innerHTML = ps.length ? ps.map((p) => `<div class="mb-3"><div class="d-flex align-items-center gap-2"><div class="fw-semibold me-auto">${esc(p.name)} ${p.base_url ? `<span class="text-muted small">${esc(p.base_url)}</span>` : ""}</div>
+    <button type="button" class="btn btn-label-danger btn-sm" data-del-project="${esc(p.id)}" data-name="${esc(p.name)}" aria-label="Hapus project ${esc(p.name)}"><i class="ti ti-trash" aria-hidden="true"></i></button></div>
+    <div class="d-flex flex-wrap gap-1 mt-1">${p.suites.map((s) => `<span class="badge bg-label-secondary d-inline-flex align-items-center gap-1">${esc(s.name)} · ${s.cases}
+      <button type="button" class="btn-close" style="font-size:.5rem" data-del-suite="${esc(s.id)}" data-name="${esc(s.name)}" aria-label="Hapus suite ${esc(s.name)}"></button></span>`).join("")}</div></div>`).join("")
     : '<span class="text-muted small">Belum ada project. Impor file Excel di atas.</span>';
 });
+$("uatProjects").addEventListener("click", guard(async (ev) => {
+  const bp = ev.target.closest("[data-del-project]"), bs = ev.target.closest("[data-del-suite]");
+  if (!bp && !bs) return;
+  const msg = bp ? `Hapus project "${bp.dataset.name}" beserta semua suite, test case, riwayat run, bukti, dan baseline-nya? Tidak bisa dikembalikan.`
+    : `Hapus suite "${bs.dataset.name}" beserta test case, riwayat run, dan buktinya? Tidak bisa dikembalikan.`;
+  if (!confirm(msg)) return;
+  const r = await uatFetch(bp ? `/projects/${bp.dataset.delProject}` : `/suites/${bs.dataset.delSuite}`, { method: "DELETE" });
+  toast(`Terhapus${r.executions ? ` (termasuk ${r.executions} riwayat run)` : ""}`, "success");
+  await uatProjects();
+}));
 
 $("uatUpload").addEventListener("click", uatUpload);
 $("uatRepreview").addEventListener("click", uatRepreview);

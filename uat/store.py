@@ -231,6 +231,61 @@ def set_project_network(project_id: str, network: dict) -> bool:
         return True
 
 
+def _purge_suite(s: Session, su: "Suite") -> list[str]:
+    """Hapus suite beserta seluruh execution, hasil, dan bukti miliknya. Return id execution yang terhapus."""
+    ex_ids = list(s.scalars(select(Execution.id).where(Execution.suite_id == su.id)))
+    for eid in ex_ids:
+        s.execute(Evidence.__table__.delete().where(Evidence.execution_id == eid))
+        for cr in s.scalars(select(CaseResult).where(CaseResult.execution_id == eid)):
+            s.delete(cr)  # cascade ke StepResultRow
+        s.flush()
+        s.delete(s.get(Execution, eid))
+    s.delete(su)
+    return ex_ids
+
+
+def suite_scope(suite_id: str) -> dict | None:
+    """Ringkasan dampak hapus suite: project dan jumlah execution."""
+    with Session(engine()) as s:
+        su = s.get(Suite, suite_id)
+        if su is None:
+            return None
+        n = s.scalar(select(func.count()).select_from(Execution).where(Execution.suite_id == su.id))
+        return {"project_id": su.project_id, "suite_ids": [su.id], "executions": n}
+
+
+def project_scope(project_id: str) -> dict | None:
+    with Session(engine()) as s:
+        p = s.get(Project, project_id)
+        if p is None:
+            return None
+        ids = [su.id for su in p.suites]
+        n = s.scalar(select(func.count()).select_from(Execution).where(Execution.suite_id.in_(ids))) if ids else 0
+        return {"project_id": p.id, "suite_ids": ids, "executions": n}
+
+
+def delete_suite(suite_id: str) -> dict | None:
+    """Hapus suite + riwayat run-nya. Return {project_id, execution_ids} atau None bila tidak ada."""
+    with Session(engine()) as s, s.begin():
+        su = s.get(Suite, suite_id)
+        if su is None:
+            return None
+        pid = su.project_id
+        return {"project_id": pid, "execution_ids": _purge_suite(s, su)}
+
+
+def delete_project(project_id: str) -> dict | None:
+    with Session(engine()) as s, s.begin():
+        p = s.get(Project, project_id)
+        if p is None:
+            return None
+        ex_ids = [e for su in list(p.suites) for e in _purge_suite(s, su)]
+        s.flush()
+        s.expire(p)
+        s.delete(p)
+        return {"project_id": project_id, "execution_ids": ex_ids}
+
+
 def get_suite(suite_id: str) -> dict | None:
     with Session(engine()) as s:
         su = s.get(Suite, suite_id)
