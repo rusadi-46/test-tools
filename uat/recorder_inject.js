@@ -110,7 +110,8 @@
     lastPick = key; lastPick_t = now;
     // role=combobox tidak dipakai: namanya mengikuti pilihan saat ini, dan Select2 memberi aria-hidden pada <select>
     const cands = candidates(sel).filter((c) => !c.t.startsWith("role="));
-    send({ type: "select", value: text, widget: true, cands, label: (labelOf(sel) || sel.name || sel.id || "").slice(0, 60) });
+    const o = [...sel.options].find((x) => norm(x.text) === text);
+    send({ type: "select", value: text, optValue: o ? o.value : "", widget: true, cands, label: (labelOf(sel) || sel.name || sel.id || "").slice(0, 60) });
   };
   let lastPick_t = 0;
   document.addEventListener("mouseup", onWidgetPick, true);  // Select2 dan Chosen memilih saat mouseup
@@ -130,7 +131,7 @@
     if (!ev.isTrusted) return;
     const el = ev.target; if (!(el instanceof Element)) return;
     const base = { cands: candidates(el), label: (labelOf(el) || el.getAttribute("placeholder") || el.name || "").slice(0, 60) };
-    if (el.tagName === "SELECT") send({ type: "select", value: el.selectedOptions[0] ? norm(el.selectedOptions[0].label) : el.value, ...base });
+    if (el.tagName === "SELECT") send({ type: "select", value: el.selectedOptions[0] ? norm(el.selectedOptions[0].label) : el.value, optValue: el.value, ...base });
     else if (el.type === "checkbox" || el.type === "radio") send({ type: el.checked ? "check" : "uncheck", ...base });
     else if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") send({ type: "fill", value: isSensitive(el) ? "" : el.value, sensitive: isSensitive(el), password: el.type === "password", ...base });
   }, true);

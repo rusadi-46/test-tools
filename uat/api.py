@@ -219,12 +219,13 @@ class RecordIn(BaseModel):
     start_url: str = Field(min_length=1, max_length=2000)
     base_url: str = Field("", max_length=500)
     auto_assert: bool = True
+    select_by_value: bool = False
 
 
 @router.post("/recordings")
 def start_recording(body: RecordIn) -> dict:
     try:
-        return {"recording_id": recorder.manager.start(body.start_url, body.base_url, body.auto_assert)}
+        return {"recording_id": recorder.manager.start(body.start_url, body.base_url, body.auto_assert, select_by_value=body.select_by_value)}
     except recorder.Busy as exc:
         raise HTTPException(409, {"message": "masih ada sesi rekam aktif", "active": str(exc)}) from exc
     except ActionError as exc:

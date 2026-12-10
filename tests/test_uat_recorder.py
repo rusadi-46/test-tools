@@ -24,7 +24,7 @@ PAGES = {
     # Tiruan kerangka DOM pustaka dropdown (tanpa unduh pustaka): <select> asli disembunyikan, pilihan lewat daftar buatan
     "/dd": '<title>DD</title><div id="out"></div>'
            '<label for="s2">Kota</label><select id="s2" style="position:absolute;clip:rect(0 0 0 0);width:1px;height:1px" class="select2-hidden-accessible" aria-hidden="true">'
-           '<option></option><option>Jakarta</option><option>Bandung</option><option>Bandung Barat</option></select>'
+           '<option></option><option value="jkt">Jakarta</option><option value="bdg">Bandung</option><option value="bdb">Bandung Barat</option></select>'
            '<span class="select2 select2-container"><span class="select2-selection" role="combobox" onclick="var r=document.getElementById(\'r\');r.hidden=false;r.classList.add(\'select2-container--open\');this.parentNode.classList.add(\'select2-container--open\')">Pilih</span></span>'
            '<span class="select2-container select2-dropdown" id="r" hidden><span class="select2-results"><ul class="select2-results__options">'
            '<li class="select2-results__option" role="option" onmouseup="pick(\'s2\',this)">Jakarta</li>'
@@ -185,6 +185,30 @@ def test_enhanced_dropdowns_recorded_as_select_with_value_and_replay(browser, si
     case = {"id": "c", "code": "DD", "name": "dd", "steps": [
         {"id": f"s{i}", "order": i, "action": a_, "target": t, "value": v, "description": ""}
         for i, (a_, t, v) in enumerate(got + [("cek_teks", "", "ch=b;")], 1)]}
+    res, _ = runner.run_case(browser, case, runner.RunConfig(step_timeout_ms=4000), site, pathlib.Path(tempfile.mkdtemp()))
+    assert res["status"] == runner.PASSED, [s for s in res["steps"] if s["status"] != "PASSED"]
+
+
+def test_dropdown_recorded_by_internal_value_when_enabled_and_replays(browser, site):  # noqa: F811
+    rec = Recorder(base_url=site, select_by_value=True)
+    ctx = browser.new_context()
+    page = ctx.new_page()
+    rec.attach(ctx, page)
+    page.goto(site + "/dd")
+    page.locator(".select2-selection").click()
+    page.get_by_role("option", name="Bandung", exact=True).click()   # Select2 tiruan: opsi Bandung bervalue internal "bdg"
+    page.locator(".chosen-results li", has_text="Beta").click()      # Chosen tiruan: Beta bervalue "b"
+    deadline = time.time() + 5
+    while time.time() < deadline and len(rec.snapshot()["steps"]) < 3:
+        time.sleep(0.1)
+    ctx.close()
+    got = [(s["action"], s["target"], s["value"]) for s in rec.snapshot()["steps"]]
+    assert got[1:] == [("select", "label=Kota", "bdg"), ("select", "label=Jenis", "b")], got
+
+    import pathlib, tempfile
+    case = {"id": "c", "code": "DV", "name": "dv", "steps": [
+        {"id": f"s{i}", "order": i, "action": a_, "target": t, "value": v, "description": ""}
+        for i, (a_, t, v) in enumerate(got + [("cek_teks", "", "s2=bdg;ch=b;")], 1)]}
     res, _ = runner.run_case(browser, case, runner.RunConfig(step_timeout_ms=4000), site, pathlib.Path(tempfile.mkdtemp()))
     assert res["status"] == runner.PASSED, [s for s in res["steps"] if s["status"] != "PASSED"]
 
