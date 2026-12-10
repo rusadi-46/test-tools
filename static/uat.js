@@ -153,6 +153,22 @@ function usShowUrl() {
   box.innerHTML = url ? `<i class="ti ${local ? "ti-alert-triangle" : "ti-world"}" aria-hidden="true"></i><span class="text-break">${esc(url)}</span>${local ? '<span class="small ms-2">alamat lokal: pastikan memang ini yang diuji</span>' : ""}`
     : '<i class="ti ti-alert-circle" aria-hidden="true"></i><span>Project belum punya URL dasar; step dengan path relatif akan gagal.</span>';
 }
+/* Proxy & cookies per project. Cookie ditulis "nama=nilai" per baris; nilai boleh mengandung "=" (hanya "=" pertama yang memisah). */
+function usShowNet() {
+  const n = usProject()?.network || {}, px = n.proxy || {};
+  $("netProxy").value = px.server || ""; $("netProxyUser").value = px.username || ""; $("netProxyPass").value = px.password || "";
+  $("netCookies").value = (n.cookies || []).map((c) => `${c.name}=${c.value}`).join("\n");
+}
+$("netSave").addEventListener("click", guard(async () => {
+  const p = usProject(); if (!p) throw new Error("pilih project dulu");
+  const cookies = $("netCookies").value.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+    const i = l.indexOf("="); if (i < 1) throw new Error(`baris cookie harus nama=nilai: "${l.slice(0, 40)}"`);
+    return { name: l.slice(0, i).trim(), value: l.slice(i + 1).trim() };
+  });
+  const proxy = { server: $("netProxy").value.trim(), username: $("netProxyUser").value.trim(), password: $("netProxyPass").value.trim() };
+  p.network = await uatFetch(`/projects/${p.id}/network`, { method: "PUT", json: { proxy, cookies } });
+  toast("Proxy & cookies tersimpan", "success");
+}));
 async function usEnsure() {
   if (!us.actions.length) us.actions = await uatFetch("/actions");
   await flowsLoad();
@@ -161,7 +177,7 @@ async function usEnsure() {
   psel.innerHTML = us.projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${p.suites.length} suite)</option>`).join("");
   if (curP && [...psel.options].some((o) => o.value === curP)) psel.value = curP;
   $("uatProjectCol").hidden = us.projects.length < 2;  // satu project: tidak perlu dipilih
-  usFillSuites($("uatSuiteSel").value || localStorage.getItem("uatSuite")); usShowUrl();
+  usFillSuites($("uatSuiteSel").value || localStorage.getItem("uatSuite")); usShowUrl(); usShowNet();
 }
 const usLoadSuite = guard(async () => {
   const id = $("uatSuiteSel").value;
@@ -259,7 +275,7 @@ const usGuardSwitch = (fn) => () => {
   }
   fn();
 };
-$("uatProjectSel").addEventListener("change", usGuardSwitch(() => { usFillSuites(); usLoadSuite(); }));
+$("uatProjectSel").addEventListener("change", usGuardSwitch(() => { usFillSuites(); usShowNet(); usLoadSuite(); }));
 $("uatSuiteSel").addEventListener("change", usGuardSwitch(usLoadSuite));
 $("uatCopyCmd").addEventListener("click", guard(async () => {
   if (!us.suite) throw new Error("pilih suite dulu");

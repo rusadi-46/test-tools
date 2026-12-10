@@ -149,3 +149,16 @@ def test_real_workbook_smoke():
     sheets = parse_workbook(REAL)
     manual = [s for s in sheets if s.kind == "manual"]
     assert manual and sum(len(s.cases) for s in manual) > 100
+
+
+def test_api_project_network_roundtrip_and_validation(client):
+    pid = store.save_import("PN", "http://a.test", "x.xlsx", [])["project_id"]
+    net = {"proxy": {"server": "http://px:3128", "username": "", "password": ""},
+           "cookies": [{"name": "sid", "value": "${env:UAT_S}"}]}
+    assert client.put(f"/api/uat/projects/{pid}/network", json=net).status_code == 200
+    assert client.get("/api/uat/projects").json()[0]["network"]["cookies"][0]["name"] == "sid"
+    bad_proxy = {"proxy": {"server": "ftp://x"}, "cookies": []}
+    assert client.put(f"/api/uat/projects/{pid}/network", json=bad_proxy).status_code == 400
+    bad_cookie = {"cookies": [{"name": "a b", "value": "1"}]}
+    assert client.put(f"/api/uat/projects/{pid}/network", json=bad_cookie).status_code == 422
+    assert client.put("/api/uat/projects/nope/network", json=net).status_code == 404

@@ -46,7 +46,8 @@ const recDest = () => document.querySelectorAll(".rec-newsuite").forEach((el) =>
 $("recStart").addEventListener("click", guard(async () => {
   const url = $("recUrl").value.trim();
   if (!url) throw new Error("isi URL awal");
-  const r = await uatFetch("/recordings", { method: "POST", json: { start_url: url, auto_assert: $("recAssert").checked, select_by_value: $("recSelVal").checked } });
+  const r = await uatFetch("/recordings", { method: "POST", json: { start_url: url, auto_assert: $("recAssert").checked, select_by_value: $("recSelVal").checked,
+    project_id: us.projects.find((p) => p.suites.some((x) => x.id === $("recSuite").value))?.id || null } });
   Object.assign(rec, { id: r.recording_id, status: "starting", steps: [], editable: false });
   recRender(); clearTimeout(rec.timer); recPoll();
 }));
