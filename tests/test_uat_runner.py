@@ -216,3 +216,43 @@ def test_editor_api_and_run_suite_persists(client, site, browser):
     assert len(d["results"][0]["steps"]) == 2 and d["evidence"]
     shot = next(e for e in d["evidence"] if e["kind"] == "screenshot")
     assert (runner.STORAGE / "projects" / store.get_suite(suite_id)["project_id"] / "executions" / exec_id / shot["path"]).is_file()
+
+
+# ---------- proxy & cookies ----------
+def test_resolve_network_cookies_proxy_env(monkeypatch):
+    monkeypatch.setenv("UAT_SESS", "abc123")
+    monkeypatch.setenv("UAT_PXPASS", "rahasia")
+    net = {"proxy": {"server": "http://px:3128", "username": "u", "password": "${env:UAT_PXPASS}"},
+           "cookies": [{"name": "sid", "value": "${env:UAT_SESS}"}]}
+    proxy, cookies = runner.resolve_network(net, "https://staging.test/app")
+    assert proxy == {"server": "http://px:3128", "username": "u", "password": "rahasia"}
+    assert cookies == [{"name": "sid", "value": "abc123", "url": "https://staging.test"}]
+
+
+def test_resolve_network_empty_and_errors(monkeypatch):
+    assert runner.resolve_network({}, "") == (None, [])
+    with pytest.raises(ActionError):
+        runner.resolve_network({"cookies": [{"name": "a", "value": "b"}]}, "")  # tanpa URL dasar
+    with pytest.raises(ActionError):
+        runner.resolve_network({"cookies": [{"name": "a", "value": "${env:SECRET_LAIN}"}]}, "http://x.test")  # bukan UAT_
+
+
+def test_cookie_is_sent_to_site(browser, tmp_path, site):
+    seen = []
+
+    class C(H):
+        def do_GET(self):
+            seen.append(self.headers.get("Cookie", ""))
+            super().do_GET()
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), C)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_port}"
+    try:
+        _, cookies = runner.resolve_network({"cookies": [{"name": "sid", "value": "xyz"}]}, url)
+        res, _ = runner.run_case(browser, _case("C1", [("buka", "", "/")]), runner.RunConfig(step_timeout_ms=3000),
+                                 url, tmp_path, cookies=cookies)
+    finally:
+        srv.shutdown()
+    assert res["status"] == "passed" or res["status"] == "PASSED"
+    assert any("sid=xyz" in c for c in seen)
