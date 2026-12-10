@@ -31,6 +31,8 @@ class Project(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
     name: Mapped[str] = mapped_column(String(200), unique=True)
     base_url: Mapped[str] = mapped_column(String(500), default="")
+    # {"proxy": {"server","username","password"}, "cookies": [{"name","value"}]}; nilai boleh ${env:UAT_*}
+    network: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     suites: Mapped[list["Suite"]] = relationship(cascade="all, delete-orphan")
 
@@ -209,9 +211,24 @@ def save_import(project_name: str, base_url: str, source_file: str, sheets: list
 
 def list_projects() -> list[dict]:
     with Session(engine()) as s:
-        return [{"id": p.id, "name": p.name, "base_url": p.base_url,
+        return [{"id": p.id, "name": p.name, "base_url": p.base_url, "network": p.network or {},
                  "suites": [{"id": su.id, "name": su.name, "cases": len(su.cases)} for su in p.suites]}
                 for p in s.scalars(select(Project).order_by(Project.created_at))]
+
+
+def get_project_network(project_id: str) -> dict:
+    with Session(engine()) as s:
+        p = s.get(Project, project_id)
+        return dict(p.network or {}) if p else {}
+
+
+def set_project_network(project_id: str, network: dict) -> bool:
+    with Session(engine()) as s, s.begin():
+        p = s.get(Project, project_id)
+        if p is None:
+            return False
+        p.network = network
+        return True
 
 
 def get_suite(suite_id: str) -> dict | None:

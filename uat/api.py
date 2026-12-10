@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 import uuid
 from pathlib import Path
+from urllib.parse import urlparse
 
 from typing import Literal
 
@@ -110,6 +111,32 @@ def commit(upload_id: str, body: CommitIn, filename: str = Query("", max_length=
 @router.get("/projects")
 def projects() -> list[dict]:
     return store.list_projects()
+
+
+class ProxyIn(BaseModel):
+    server: str = Field("", max_length=500)
+    username: str = Field("", max_length=300)
+    password: str = Field("", max_length=300)  # disarankan ${env:UAT_PROXY_PASSWORD}
+
+
+class CookieIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200, pattern=r"^[^\s=;,]+$")
+    value: str = Field(max_length=4000)  # disarankan ${env:UAT_...} untuk cookie sesi
+
+
+class NetworkIn(BaseModel):
+    proxy: ProxyIn = ProxyIn()
+    cookies: list[CookieIn] = Field(default_factory=list, max_length=50)
+
+
+@router.put("/projects/{project_id}/network")
+def put_network(project_id: str, body: NetworkIn) -> dict:
+    if body.proxy.server and urlparse(body.proxy.server).scheme not in ("http", "https", "socks5"):
+        raise HTTPException(400, "proxy harus berformat http://host:port, https://host:port, atau socks5://host:port")
+    net = {"proxy": body.proxy.model_dump() if body.proxy.server else {}, "cookies": [c.model_dump() for c in body.cookies]}
+    if not store.set_project_network(project_id, net):
+        raise HTTPException(404, "project tidak ditemukan")
+    return net
 
 
 @router.get("/suites/{suite_id}")
@@ -220,12 +247,14 @@ class RecordIn(BaseModel):
     base_url: str = Field("", max_length=500)
     auto_assert: bool = True
     select_by_value: bool = False
+    project_id: str | None = None  # bila diisi, proxy dan cookies project dipakai saat merekam
 
 
 @router.post("/recordings")
 def start_recording(body: RecordIn) -> dict:
     try:
-        return {"recording_id": recorder.manager.start(body.start_url, body.base_url, body.auto_assert, select_by_value=body.select_by_value)}
+        return {"recording_id": recorder.manager.start(body.start_url, body.base_url, body.auto_assert, select_by_value=body.select_by_value,
+                                           network=store.get_project_network(body.project_id) if body.project_id else None)}
     except recorder.Busy as exc:
         raise HTTPException(409, {"message": "masih ada sesi rekam aktif", "active": str(exc)}) from exc
     except ActionError as exc:

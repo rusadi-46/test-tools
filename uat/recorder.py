@@ -15,7 +15,7 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
 from .actions import resolve_url
-from .runner import RunConfig, launch
+from .runner import RunConfig, launch, resolve_network
 
 log = logging.getLogger("uat.recorder")
 INJECT = (Path(__file__).parent / "recorder_inject.js").read_text(encoding="utf-8")
@@ -180,8 +180,10 @@ class RecorderManager:
             cur = self._sessions.get(self._active) if self._active else None
             return cur.id if cur and cur.status in ("starting", "recording") else None
 
-    def start(self, start_url: str, base_url: str = "", auto_assert: bool = True, headed: bool = True, select_by_value: bool = False) -> str:
+    def start(self, start_url: str, base_url: str = "", auto_assert: bool = True, headed: bool = True, select_by_value: bool = False,
+              network: dict | None = None) -> str:
         url = resolve_url(base_url, start_url)  # hanya http/https
+        proxy, cookies = resolve_network(network, base_url or _origin(url))
         with self._lock:
             cur = self._sessions.get(self._active) if self._active else None
             if cur and cur.status in ("starting", "recording"):
@@ -191,19 +193,21 @@ class RecorderManager:
             sess = RecordingSession(sid, Recorder(base_url or _origin(url), auto_assert, select_by_value))
             self._sessions[sid] = sess
             self._active = sid
-        sess.thread = threading.Thread(target=self._work, args=(sess, url, headed), name=f"rec-{sid[:8]}", daemon=True)
+        sess.thread = threading.Thread(target=self._work, args=(sess, url, headed, proxy, cookies), name=f"rec-{sid[:8]}", daemon=True)
         sess.thread.start()
         return sid
 
     def stop(self, sess: RecordingSession) -> None:
         sess.stop_event.set()
 
-    def _work(self, sess: RecordingSession, url: str, headed: bool) -> None:
+    def _work(self, sess: RecordingSession, url: str, headed: bool, proxy: dict | None = None, cookies: list[dict] | None = None) -> None:
         try:
             with sync_playwright() as pw:
-                browser = launch(pw, RunConfig(headed=headed))
+                browser = launch(pw, RunConfig(headed=headed), proxy)
                 try:
                     ctx = browser.new_context(no_viewport=True) if headed else browser.new_context()
+                    if cookies:
+                        ctx.add_cookies(cookies)
                     page = ctx.new_page()
                     sess.rec.attach(ctx, page)
                     page.goto(url)
