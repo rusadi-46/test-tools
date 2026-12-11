@@ -134,7 +134,7 @@ Dari browser: **Impor UAT Script** → unggah Excel → **Test Suites** → jala
 
 ### 2.6 Backup tambahan
 
-Selain yang ada di [DEPLOY.md](DEPLOY.md): `/opt/testforge/app/data/uat.db`, `/opt/testforge/app/data/uat_files/`, dan `/opt/testforge/app/storage/baselines/` (baseline visual). `storage/projects/` berisi bukti dan boleh dibersihkan berkala.
+Selain yang ada di [DEPLOY.md](DEPLOY.md): `/opt/testforge/app/data/uat.db` (SQLite mode WAL: backup dengan `deploy/backup-db.sh`, bukan `cp`; jadwal harian dan pembersihan data lama: [DEPLOY.md](DEPLOY.md) bagian 13.4), `/opt/testforge/app/data/uat_files/`, dan `/opt/testforge/app/storage/baselines/` (baseline visual). `storage/projects/` berisi bukti dan boleh dibersihkan berkala.
 
 ### 2.7 Batasan di VPS
 
@@ -169,6 +169,8 @@ Buka `http://127.0.0.1:8000` dan isi token saat diminta. Port hanya dipublikasik
 | Volume | `testforge-data` → `/app/data`, `testforge-runs` → `/app/runs`, `testforge-storage` → `/app/storage` |
 | `shm_size` | 1 GB (Chromium crash dengan `/dev/shm` default 64 MB) |
 | `init` | `true` (membersihkan subproses Locust dan Chromium) |
+| Batas resource | `mem_limit` 4 GB (ubah: `TESTFORGE_MEM_LIMIT` di `.env`), `pids_limit` 2048; CPU tidak dibatasi agar hasil uji valid |
+| Log | `json-file` dirotasi 10 MB × 3 file |
 
 ### 3.3 Operasi sehari-hari
 
@@ -179,6 +181,16 @@ docker compose up -d --build                  # update versi: tarik kode, bangun
 docker compose down                           # berhenti; volume (data) tetap
 docker compose down -v                        # HATI-HATI: menghapus semua volume = semua data
 ```
+
+Pemeliharaan (script di `/app/deploy`; panduan: [DEPLOY.md](DEPLOY.md) bagian 13.4):
+
+```bash
+# APP_DIR wajib diberikan: default script adalah /opt/testforge/app (layout VPS), bukan /app
+docker compose exec -e APP_DIR=/app testforge /app/deploy/prune-old-data.sh              # dry-run; tambah --apply untuk menghapus
+docker compose exec -e APP_DIR=/app testforge /app/deploy/backup-db.sh /app/data/backup  # backup konsisten database UAT (mode WAL)
+```
+
+Jadwalkan lewat cron host bila perlu, mis. `30 3 * * * cd /path/testforge && docker compose exec -T -e APP_DIR=/app testforge /app/deploy/prune-old-data.sh --apply`.
 
 Backup volume:
 
@@ -210,6 +222,8 @@ docker run --rm -v testforge_testforge-data:/d -v "$PWD":/b alpine tar czf /b/te
 | `STRESS_DATA_DIR` | Lokasi profil koneksi | `<app>/data` |
 | `UAT_DB_URL` | Database UAT | SQLite `<app>/data/uat.db` |
 | `UAT_UPLOAD_DIR` | Folder file upload UAT | `<app>/data/uat_files` |
+| `UAT_SQLITE_WAL` | `0` mematikan mode WAL SQLite (untuk `data/` di NFS/SMB) | `1` |
+| `TESTFORGE_MEM_LIMIT` | Batas memori container (compose) | `4g` |
 | `UAT_BROWSER_CHANNEL` | `chrome` atau kosong (Chromium) | `chrome` |
 | `PLAYWRIGHT_BROWSERS_PATH` | Lokasi unduhan browser Playwright | bawaan Playwright |
 | `UAT_*` | Rahasia step (`${env:UAT_...}`) | — |

@@ -152,6 +152,11 @@ LimitNOFILE=65535
 KillMode=control-group
 TimeoutStopSec=30
 
+# batas resource (lihat bagian 13): service lepas kendali tidak boleh mematikan SSH/Nginx
+MemoryHigh=3G
+MemoryMax=3500M
+TasksMax=2048
+
 # pengerasan dasar
 NoNewPrivileges=true
 PrivateTmp=true
@@ -162,6 +167,8 @@ ReadWritePaths=/opt/testforge
 [Install]
 WantedBy=multi-user.target
 ```
+
+Salinan siap pakai ada di `deploy/testforge.service`; sesuaikan `MemoryHigh`/`MemoryMax` dengan RAM VPS (patokan ~70% dan ~85%).
 
 ```bash
 sudo systemctl daemon-reload
@@ -207,14 +214,28 @@ server {
     location / {
         proxy_pass http://127.0.0.1:8000;
         proxy_http_version 1.1;
+        proxy_set_header Connection "";      # pakai ulang koneksi ke upstream; UI polling tiap 1,5 dtk
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         # unduhan CSV/laporan run besar dan cek DB bisa beberapa detik
         proxy_read_timeout 120s;
     }
+
+    # aset UI bervers (?v=): aman di-cache lama di browser
+    location /static/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        expires 7d;
+        add_header Cache-Control "public" always;
+        add_header X-Content-Type-Options nosniff always;
+    }
 }
 ```
+
+Konfigurasi lengkap ada di `deploy/nginx-testforge.conf`. **Jangan** menambahkan `gzip on` untuk `/api`: aplikasi sudah meng-gzip JSON/CSV sendiri (`GZipMiddleware`, level 5, melewati gambar bukti UAT), jadi kompresi ganda hanya memakan CPU.
 
 ```bash
 sudo ln -s /etc/nginx/sites-available/testforge /etc/nginx/sites-enabled/
@@ -265,6 +286,7 @@ sudo rsync -a --delete --exclude env/ --exclude runs/ --exclude data/ --exclude 
 sudo chown -R testforge:testforge /opt/testforge
 sudo -u testforge /opt/testforge/app/env/bin/pip install -r /opt/testforge/app/requirements.txt
 sudo systemctl restart testforge     # pastikan tidak ada run berjalan
+# bila deploy/*.service atau deploy/*.timer berubah: salin ulang ke /etc/systemd/system/ lalu sudo systemctl daemon-reload
 ```
 
 Pengguna cukup memuat ulang halaman; `index.html` dikirim dengan `Cache-Control: no-cache` dan aset CSS/JS diberi versi, jadi tampilan baru langsung terpakai.
@@ -278,14 +300,64 @@ Rollback: simpan salinan `app/` sebelum update (mis. `sudo cp -a /opt/testforge/
 | `/opt/testforge/data/connections.json` | Profil koneksi (bisa berisi password) | Enkripsi backup-nya; atau pakai Env password agar file ini tanpa rahasia. |
 | `/etc/testforge/testforge.env` | Token API dan env scenario | Rahasia. |
 | `/opt/testforge/app/scenarios/`, `locustfiles/` | Scenario dan locustfile | Lebih baik disimpan juga di repository. |
-| `/opt/testforge/app/runs/` | Hasil run (CSV, log, laporan) | Bisa besar; hapus run lama dari menu **Riwayat**. |
+| `/opt/testforge/app/runs/` | Hasil run (CSV, log, laporan) | Bisa besar; hapus run lama dari menu **Riwayat** atau otomatis lewat bagian 13. |
+| `/opt/testforge/app/data/uat.db` | Database UAT (SQLite mode WAL) | **Jangan `cp` saat server jalan** (data terbaru ada di `uat.db-wal`). Pakai `deploy/backup-db.sh` (`sqlite3 .backup`). |
 
-## 13. Kapasitas dan tuning
+## 13. Kapasitas, tuning, dan pemeliharaan
+
+### 13.1 Kapasitas generator beban
 
 - Mode **Otomatis** di langkah 2 memakai 1 proses Locust per 100 user, maksimal jumlah core VPS. Bila tab **Mesin Penguji** menunjukkan CPU > 85%, angka latensi mencerminkan VPS yang kewalahan, bukan target: naikkan core VPS atau kurangi user.
 - Locustfile kustom default 1 proses (hitungan di variabel modul tidak terbagi antar proses).
 - `LimitNOFILE=65535` di service sudah cukup untuk ribuan koneksi; tanpa ini Locust memperingatkan batas file descriptor.
 - Bandwidth VPS ikut membatasi throughput; pantau kolom jaringan di tab Mesin Penguji.
+
+### 13.2 Hemat resource server (sudah bawaan aplikasi)
+
+| Area | Perilaku |
+|---|---|
+| Respons API | Di-gzip (JSON/CSV/JS/CSS ≥ 1 KB, level 5). Gambar bukti UAT tidak dikompres ulang. |
+| Polling UI | Berhenti saat tab browser tersembunyi (Uji Beban, Live Execution, Recorder) dan langsung menyegarkan saat tab dibuka lagi. |
+| Deret waktu run | UI meminta hanya titik baru (`GET /api/runs/{id}?series_since=<t>`), payload tidak membesar seiring durasi run. |
+| `live.json` | Tiap titik deret waktu di-encode sekali; snapshot per detik tidak meng-encode ulang seluruh riwayat (penting di run panjang, karena berjalan di proses Locust yang sama dengan generator beban). |
+| `resources.json` | Ditulis tiap 5 detik (sampling tetap tiap 1 detik). |
+| Database UAT | SQLite memakai `journal_mode=WAL` + `synchronous=NORMAL`; query jumlah case/riwayat execution dihitung di database tanpa N+1. Matikan WAL dengan `UAT_SQLITE_WAL=0` bila `data/` berada di NFS/SMB. Postgres/MySQL (`UAT_DB_URL`) tidak terpengaruh. |
+
+### 13.3 Batas resource service
+
+`deploy/testforge.service` menyetel `MemoryHigh`/`MemoryMax`/`TasksMax`. CPU **sengaja tidak dibatasi** (`CPUQuota`): generator yang di-throttle membuat latensi hasil uji tidak valid. Bila VPS dibagi dengan layanan lain, turunkan prioritas dengan `CPUWeight=50` saja. Cek pemakaian: `systemctl status testforge` (baris Memory/Tasks) atau `systemd-cgtop`.
+
+Batasi juga log service agar journal tidak memenuhi disk: di `/etc/systemd/journald.conf` isi `SystemMaxUse=500M`, lalu `sudo systemctl restart systemd-journald`.
+
+### 13.4 Backup dan pembersihan terjadwal
+
+`runs/` dan `storage/projects/` tumbuh terus tanpa batas. Tiga script di folder `deploy/`:
+
+| Script | Fungsi |
+|---|---|
+| `backup-db.sh [folder]` | Backup konsisten `data/uat.db` (`sqlite3 .backup`, di-gzip, menyimpan `KEEP`=14 terakhir). Butuh `sudo apt install sqlite3`. |
+| `prune-old-data.sh [--apply]` | Menghapus `runs/<id>` dan `storage/projects/*/executions/<id>` yang lebih tua dari `RETENTION_DAYS` (default 30). **Default dry-run.** Tidak menyentuh `data/` maupun `storage/baselines/`. |
+| `testforge-maintenance.{service,timer}` | Menjalankan keduanya tiap hari 03:30. |
+
+```bash
+sudo apt install -y sqlite3
+sudo install -m 755 -o testforge -g testforge -d /opt/testforge/backup
+sudo cp /opt/testforge/app/deploy/testforge-maintenance.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo -u testforge /opt/testforge/app/deploy/prune-old-data.sh        # cek dulu apa yang akan dihapus (dry-run)
+sudo systemctl enable --now testforge-maintenance.timer
+systemctl list-timers testforge-maintenance.timer
+```
+
+> Menghapus folder bukti UAT membuat screenshot/laporan execution itu tidak bisa dibuka dari UI, sementara barisnya di database tetap ada. Pilih `RETENTION_DAYS` (ubah di `Environment=` pada `testforge-maintenance.service`) sesuai kebutuhan audit. Folder yang dihapus memakai waktu modifikasi, jadi run yang sedang berjalan tidak ikut terhapus.
+
+### 13.5 Memantau
+
+```bash
+curl -s -H "X-Api-Token: $TOKEN" -H "Accept-Encoding: gzip" -o /dev/null -w "%{size_download} byte, %{time_total}s\n" --compressed \
+  "http://127.0.0.1:8000/api/runs/<id>"     # ukuran respons polling; harus kecil dan stabil
+du -sh /opt/testforge/app/{runs,storage} /opt/testforge/app/data
+```
 
 ## 14. Keamanan (wajib dibaca sebelum dipakai untuk pentest internal)
 
@@ -305,4 +377,5 @@ Rollback: simpan salinan `app/` sebelum update (mis. `sudo cp -a /opt/testforge/
 | Run ditolak: env belum di-set | Tambahkan env di `/etc/testforge/testforge.env`, lalu `systemctl restart testforge`. |
 | Cek error `koneksi '...' tidak ditemukan` | Profil dengan nama persis itu belum dibuat di menu Koneksi DB & Redis (halaman Uji Beban menampilkan peringatan + tombol **Buat sekarang**). |
 | `NameResolutionError` / timeout ke target | VPS tidak bisa menjangkau host target: cek DNS, VPN, atau pakai rute proxy di scenario. |
+| Service di-kill dengan `oom-kill` / `MemoryMax` | Naikkan `MemoryMax` atau kurangi user/proses; periksa `journalctl -u testforge -n 50`. Chromium UAT ikut dihitung dalam batas ini. |
 | Locust memperingatkan "open files limit" | Pastikan `LimitNOFILE` di service, lalu `daemon-reload` dan restart. |
