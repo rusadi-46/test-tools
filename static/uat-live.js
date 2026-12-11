@@ -280,6 +280,7 @@ function lvAttach(id) {
 }
 async function lvPoll() {
   if (!lv.active) return;
+  if (document.hidden) { lv.timer = setTimeout(lvPoll, 3000); return; }  // tab tersembunyi: jangan membebani server; lv.since menjaga tidak ada event hilang
   let delay = 1000;
   try {
     // Belum ada yang dipantau, atau yang dipantau sudah selesai: cek apakah ada execution aktif lain (mis. baru dijalankan).

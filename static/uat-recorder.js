@@ -16,6 +16,7 @@ const recReadRow = (s, i) => `<div class="uat-step"><div class="uat-no">${i + 1}
 
 async function recPoll() {
   if (!rec.active || !rec.id) return;
+  if (document.hidden) { rec.timer = setTimeout(recPoll, 3000); return; }  // tab tersembunyi: tunda polling
   let delay = 1000;
   try {
     const d = await uatFetch(`/recordings/${rec.id}`);
