@@ -13,7 +13,8 @@ WORKDIR /app
 COPY requirements.txt requirements-db.txt ./
 RUN pip install -r requirements.txt -r requirements-db.txt
 # libatomic1: dibutuhkan node bawaan Playwright, tidak ada di image slim. --with-deps memasang pustaka sistem Chromium.
-RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
+# sqlite3: dipakai deploy/backup-db.sh (backup konsisten database UAT mode WAL).
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 sqlite3 \
     && playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/*
 
@@ -22,6 +23,7 @@ COPY uat ./uat
 COPY static ./static
 COPY scenarios ./scenarios
 COPY locustfiles ./locustfiles
+COPY deploy/backup-db.sh deploy/prune-old-data.sh ./deploy/
 
 # User non-root; folder data/runs/storage dibuat agar volume baru ikut dimiliki user ini.
 RUN useradd --system --create-home --uid 10001 testforge \

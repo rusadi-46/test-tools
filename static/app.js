@@ -711,17 +711,27 @@ function setIdle(on) {
     $("liveDot").hidden = true; $("startBtn").disabled = false; $("stopBtn").disabled = true;
   }
 }
+/* Deret waktu live disimpan di klien; server hanya mengirim titik baru (?series_since=) agar payload tidak tumbuh seiring durasi run. */
+const liveSeries = { id: null, pts: [] };
 const poll = guard(async () => {
+  if (document.hidden) return;  // tab tersembunyi: tidak perlu polling
   const { current } = await api("/runs");
   const id = current || viewing;
   if (!id) { setIdle(true); return; }
+  if (liveSeries.id !== id) { liveSeries.id = id; liveSeries.pts = []; }
+  const since = liveSeries.pts.length ? liveSeries.pts[liveSeries.pts.length - 1].t : 0;
   let run;
-  try { run = await api("/runs/" + id); }
+  try { run = await api(`/runs/${id}?series_since=${since}`); }
   catch (e) { if (/tidak ditemukan/.test(e.message)) { viewing = null; setIdle(true); return; } throw e; }
+  if (run.live) {
+    liveSeries.pts = liveSeries.pts.concat(run.live.series || []).slice(-1500);  // batas sama dengan server
+    run.live.series = liveSeries.pts;
+  }
   viewing = id; setIdle(false); render(run);
 });
 $("runClose").addEventListener("click", () => { viewing = null; setIdle(true); });
 setInterval(poll, 1500);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
 updateRamp();
 
 /* ---------- cek DB & Redis ---------- */

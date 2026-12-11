@@ -6,8 +6,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import JSON, exists, func, DateTime, ForeignKey, Integer, String, Text, create_engine, inspect, select, text
-from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship
+from sqlalchemy import JSON, event, exists, func, DateTime, ForeignKey, Integer, String, Text, create_engine, inspect, select, text
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, selectinload
 
 from .importer import SheetResult
 
@@ -150,6 +150,14 @@ def engine():
             (ROOT / "data").mkdir(exist_ok=True)
             url = f"sqlite:///{ROOT / 'data' / 'uat.db'}"
         _engine = create_engine(url)
+        if _engine.dialect.name == "sqlite" and os.environ.get("UAT_SQLITE_WAL", "1") != "0":
+            # UAT_SQLITE_WAL=0 untuk database di NFS/SMB, tempat WAL tidak andal. WAL: pembaca (polling UI) tidak memblokir penulis (thread runner) dan sebaliknya; NORMAL cukup aman di WAL
+            @event.listens_for(_engine, "connect")
+            def _sqlite_pragmas(dbapi_conn, _):
+                cur = dbapi_conn.cursor()
+                cur.execute("PRAGMA journal_mode=WAL")
+                cur.execute("PRAGMA synchronous=NORMAL")
+                cur.close()
         Base.metadata.create_all(_engine)
         _add_missing_columns(_engine)
     return _engine
@@ -211,9 +219,11 @@ def save_import(project_name: str, base_url: str, source_file: str, sheets: list
 
 def list_projects() -> list[dict]:
     with Session(engine()) as s:
+        # jumlah case dihitung di database; len(su.cases) memuat ribuan objek TestCase hanya untuk dihitung
+        counts = dict(s.execute(select(TestCase.suite_id, func.count()).group_by(TestCase.suite_id)).all())
         return [{"id": p.id, "name": p.name, "base_url": p.base_url, "network": p.network or {},
-                 "suites": [{"id": su.id, "name": su.name, "cases": len(su.cases)} for su in p.suites]}
-                for p in s.scalars(select(Project).order_by(Project.created_at))]
+                 "suites": [{"id": su.id, "name": su.name, "cases": counts.get(su.id, 0)} for su in p.suites]}
+                for p in s.scalars(select(Project).options(selectinload(Project.suites)).order_by(Project.created_at))]
 
 
 def get_project_network(project_id: str) -> dict:
@@ -288,7 +298,8 @@ def delete_project(project_id: str) -> dict | None:
 
 def get_suite(suite_id: str) -> dict | None:
     with Session(engine()) as s:
-        su = s.get(Suite, suite_id)
+        # eager load: tanpa ini setiap case memicu query tersendiri untuk step-nya (N+1)
+        su = s.get(Suite, suite_id, options=[selectinload(Suite.cases).selectinload(TestCase.steps)])
         if su is None:
             return None
         return {"id": su.id, "name": su.name, "project_id": su.project_id,
@@ -345,7 +356,8 @@ def get_execution(execution_id: str) -> dict | None:
         if ex is None:
             return None
         su = s.get(Suite, ex.suite_id)
-        results = s.scalars(select(CaseResult).where(CaseResult.execution_id == ex.id).order_by(CaseResult.position)).all()
+        results = s.scalars(select(CaseResult).options(selectinload(CaseResult.steps))
+                            .where(CaseResult.execution_id == ex.id).order_by(CaseResult.position)).all()
         ev = s.scalars(select(Evidence).where(Evidence.execution_id == ex.id)).all()
         return {"id": ex.id, "suite_id": ex.suite_id, "suite": su.name, "project_id": su.project_id,
                 "project": s.get(Project, su.project_id).name, "base_url": s.get(Project, su.project_id).base_url,
@@ -374,15 +386,17 @@ def failed_case_ids(execution_id: str) -> list[str]:
 
 def list_executions(limit: int = 20) -> list[dict]:
     with Session(engine()) as s:
-        out = []
-        for ex in s.scalars(select(Execution).order_by(Execution.started_at.desc()).limit(limit)):
-            counts: dict[str, int] = {}
-            for r in s.scalars(select(CaseResult).where(CaseResult.execution_id == ex.id)):
-                counts[r.status] = counts.get(r.status, 0) + 1
-            su = s.get(Suite, ex.suite_id)
-            out.append({"id": ex.id, "suite_id": ex.suite_id, "suite": su.name, "project": s.get(Project, su.project_id).name,
-                        "status": ex.status, "headed": ex.headed, "started_at": ex.started_at.isoformat(), "counts": counts})
-        return out
+        rows = s.execute(select(Execution, Suite, Project).join(Suite, Suite.id == Execution.suite_id)
+                         .join(Project, Project.id == Suite.project_id)
+                         .order_by(Execution.started_at.desc()).limit(limit)).all()
+        by_exec: dict[str, dict[str, int]] = {ex.id: {} for ex, _, _ in rows}
+        if by_exec:
+            for eid, status, n in s.execute(select(CaseResult.execution_id, CaseResult.status, func.count())
+                                            .where(CaseResult.execution_id.in_(by_exec)).group_by(CaseResult.execution_id, CaseResult.status)):
+                by_exec[eid][status] = n
+        return [{"id": ex.id, "suite_id": ex.suite_id, "suite": su.name, "project": pr.name,
+                 "status": ex.status, "headed": ex.headed, "started_at": ex.started_at.isoformat(), "counts": by_exec[ex.id]}
+                for ex, su, pr in rows]
 
 
 def case_history(case_id: str, limit: int = 10) -> list[dict]:

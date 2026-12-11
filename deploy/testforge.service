@@ -1,0 +1,41 @@
+# /etc/systemd/system/testforge.service  (panduan lengkap: docs/DEPLOY.md bagian 7 dan 13)
+[Unit]
+Description=TestForge (uji beban & verifikasi internal)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=testforge
+Group=testforge
+WorkingDirectory=/opt/testforge/app
+EnvironmentFile=/etc/testforge/testforge.env
+# 1 proses saja: status run disimpan di memori
+ExecStart=/opt/testforge/app/env/bin/python -m stresstest serve --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=5
+# Locust butuh banyak file descriptor untuk ribuan koneksi
+LimitNOFILE=65535
+# subproses Locust dan Chromium ikut dihentikan saat service stop/restart
+KillMode=control-group
+TimeoutStopSec=30
+
+# Batas resource: server uji beban yang lepas kendali tidak boleh mematikan SSH/Nginx di mesin yang sama.
+# MemoryHigh = mulai di-throttle (lunak), MemoryMax = proses dibunuh oleh kernel. Sesuaikan ~70% dan ~85% RAM VPS.
+MemoryHigh=3G
+MemoryMax=3500M
+# Cukup untuk Locust multi-proses + Chromium UAT; mencegah fork bomb dari locustfile kustom yang salah
+TasksMax=2048
+# CPU sengaja TIDAK dibatasi (CPUQuota): generator beban yang di-throttle membuat latensi hasil uji tidak valid.
+# Bila VPS dipakai bersama layanan lain, turunkan prioritasnya saja:
+# CPUWeight=50
+
+# pengerasan dasar
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/testforge
+
+[Install]
+WantedBy=multi-user.target
