@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -30,6 +31,20 @@ NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 manager = RunManager(ROOT / "runs")
 app = FastAPI(title="TestForge")
+
+
+class SelectiveGZip(GZipMiddleware):
+    """GZip untuk JSON/CSV/JS/CSS. Gambar bukti UAT (PNG/JPEG) sudah terkompresi, jadi dilewati agar CPU tidak terbuang."""
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        if scope["type"] == "http" and ("/files/" in path or path.endswith("/image")):
+            await self.app(scope, receive, send)
+            return
+        await super().__call__(scope, receive, send)
+
+
+app.add_middleware(SelectiveGZip, minimum_size=1024, compresslevel=5)  # level 9 default memakan CPU jauh lebih besar untuk selisih ukuran kecil
 
 
 def require_token(x_api_token: str | None = Header(default=None)) -> None:
@@ -389,11 +404,15 @@ def runs() -> dict:
 
 
 @api.get("/runs/{run_id}")
-def get_run(run_id: str) -> dict:
+def get_run(run_id: str, series_since: float | None = Query(None, ge=0)) -> dict:
+    """series_since: kirim hanya titik deret waktu live dengan t > nilai ini (klien menggabungkan sendiri)."""
     try:
-        return manager.get(run_id)
+        run = manager.get(run_id)
     except KeyError:
         raise HTTPException(404, "run tidak ditemukan") from None
+    if series_since is not None and run.get("live"):
+        run["live"]["series"] = [p for p in run["live"].get("series", []) if p["t"] > series_since]
+    return run
 
 
 @api.delete("/runs/{run_id}")

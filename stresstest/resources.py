@@ -17,6 +17,7 @@ import psutil
 CPU_WARN = 85.0   # % CPU host: di atas ini hasil patut diragukan
 MEM_WARN = 90.0   # % memori host
 DISK_WARN = 90.0  # % disk terpakai
+WRITE_EVERY = 5.0  # detik antar penulisan resources.json; snapshot penuh ditulis ulang, jadi jangan terlalu sering
 
 
 def host_info(path: Path) -> dict:
@@ -99,7 +100,7 @@ class ResourceMonitor:
                 "proc_cpu": round(pcpu, 1), "proc_mem_mb": round(prss, 1),
             })
             io0, net0, t_prev = io, net, now
-            if now - last_write >= 2:
+            if now - last_write >= WRITE_EVERY:
                 self._write(self.snapshot())
                 last_write = now
 

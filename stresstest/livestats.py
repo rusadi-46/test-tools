@@ -59,7 +59,9 @@ def install(throttle: dict[str, dict] | None = None, auth: dict | None = None) -
     # multi-proses: worker melapor ke master tiap 3 dtk secara default, sehingga RPS/grafik live di master
     # tertunda dan patah-patah; 1 dtk menyamakan dengan resolusi deret waktu
     locust.runners.WORKER_REPORT_INTERVAL = 1.0
-    series: list[dict] = []  # deret waktu per detik untuk grafik dan laporan tahap
+    # deret waktu per detik untuk grafik dan laporan tahap, disimpan sebagai JSON jadi: tiap titik di-encode sekali
+    # saat dibuat, bukan di-encode ulang seluruhnya tiap detik (biaya yang tumbuh seiring durasi run)
+    series: list[str] = []
     # multi-proses: hitungan throttle/login ada di memori tiap worker; dikirim ke master lewat laporan stats
     remote: dict[str, dict] = {}
 
@@ -115,14 +117,14 @@ def install(throttle: dict[str, dict] | None = None, auth: dict | None = None) -
             "entries": [row(e, th_all) for e in sorted(st.entries.values(), key=lambda x: x.name)],
             "errors": [err.to_dict() for err in st.errors.values()][:30],
             "auth": merged_auth(),
-            "series": series,
             # nodes berupa set, tidak bisa di-JSON-kan
             "exceptions": [{"count": x["count"], "msg": x["msg"], "traceback": x["traceback"]}
                            for x in getattr(env.runner, "exceptions", {}).values()][:30],
         }
         tmp = LIVE_FILE + ".tmp"
+        body = json.dumps(snap)
         with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(snap, fh)
+            fh.write(body[:-1] + ',"series":[' + ",".join(series) + "]}")
         os.replace(tmp, LIVE_FILE)
 
     @events.test_start.add_listener
@@ -133,7 +135,7 @@ def install(throttle: dict[str, dict] | None = None, auth: dict | None = None) -
             t0 = time.time()
             while True:
                 tot = environment.stats.total
-                series.append({
+                series.append(json.dumps({
                     "t": round(time.time() - t0, 1),
                     "users": getattr(environment.runner, "user_count", 0),
                     "rps": round(tot.current_rps, 2),
@@ -141,7 +143,7 @@ def install(throttle: dict[str, dict] | None = None, auth: dict | None = None) -
                     "p50": tot.get_current_response_time_percentile(0.5) or 0,
                     "p95": tot.get_current_response_time_percentile(0.95) or 0,
                     "eps": _per_endpoint(environment.stats),
-                })
+                }))
                 del series[:-1500]
                 write(environment)
                 gevent.sleep(1)
