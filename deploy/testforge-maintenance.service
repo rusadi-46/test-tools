@@ -1,0 +1,13 @@
+# /etc/systemd/system/testforge-maintenance.service — dipicu oleh testforge-maintenance.timer
+[Unit]
+Description=TestForge: backup database UAT dan bersihkan data lama
+
+[Service]
+Type=oneshot
+User=testforge
+Group=testforge
+Environment=APP_DIR=/opt/testforge/app RETENTION_DAYS=30
+ExecStart=/opt/testforge/app/deploy/backup-db.sh /opt/testforge/backup
+ExecStart=/opt/testforge/app/deploy/prune-old-data.sh --apply
+Nice=10
+IOSchedulingClass=idle

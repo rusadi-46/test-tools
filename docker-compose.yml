@@ -18,6 +18,16 @@ services:
     shm_size: "1gb"       # Chromium memakai /dev/shm; default 64 MB membuat halaman crash
     ulimits:
       nofile: 65535       # Locust butuh banyak file descriptor untuk ribuan koneksi
+    # Batas resource: container yang lepas kendali tidak mematikan layanan lain di host. Ubah lewat .env, mis. TESTFORGE_MEM_LIMIT=6g.
+    # CPU sengaja tidak dibatasi: generator beban yang di-throttle membuat latensi hasil uji tidak valid.
+    mem_limit: ${TESTFORGE_MEM_LIMIT:-4g}
+    pids_limit: 2048
+    # tanpa rotasi, log json-file Docker tumbuh tanpa batas
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 volumes:
   testforge-data:
   testforge-runs:
