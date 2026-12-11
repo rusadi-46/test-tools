@@ -1,0 +1,11 @@
+# /etc/systemd/system/testforge-maintenance.timer
+[Unit]
+Description=Pemeliharaan harian TestForge
+
+[Timer]
+# dini hari, saat jarang ada run; Persistent=true menjalankan yang terlewat bila mesin mati
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
