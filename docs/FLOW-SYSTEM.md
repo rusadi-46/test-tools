@@ -53,7 +53,7 @@ flowchart LR
 1. Pengguna memilih sumber uji di **Uji Beban** (1 endpoint, scenario, atau locustfile) dan menekan **Mulai**.
 2. Server memvalidasi scenario dan menolak run bila ada `${NAMA}` yang belum di-set di environment proses.
 3. `RunManager` menyiapkan folder `runs/<id>/`, menjalankan cek DB/Redis awal, lalu memulai Locust sebagai subproses (otomatis 1 proses per 100 user, maksimal jumlah core).
-4. Locust menulis statistik ke file live; UI membacanya lewat polling dan menggambar tabel serta grafik.
+4. Locust menulis statistik ke file live; UI membacanya lewat polling dan menggambar tabel serta grafik. Polling berhenti saat tab tersembunyi dan hanya meminta titik deret waktu baru (`series_since`); respons API di-gzip.
 5. Setelah selesai: cek akhir, evaluasi ambang SLO (p95, persentase gagal, hasil cek DB/Redis), lalu kesimpulan lolos / perlu ditinjau / tidak lolos. Hasil tersimpan di **Riwayat**.
 
 ## 3. Alur UAT otomasi
