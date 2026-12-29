@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -194,6 +195,14 @@ class RunManager:
         threading.Thread(target=self._custom_worker, args=(run_id, meta, cmd, env, watch, watch_db, settle_seconds),
                          daemon=True).start()
         return run_id
+
+    @contextmanager
+    def idle(self):
+        """Tahan run baru selama blok berjalan; RunBusy bila ada run aktif."""
+        with self._lock:
+            if self._active:
+                raise RunBusy(f"run {self._active} masih berjalan, tunggu selesai atau hentikan dulu")
+            yield
 
     def _claim(self) -> str:
         with self._lock:

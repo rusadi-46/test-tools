@@ -1,7 +1,7 @@
 """Locustfile kustom: file .py di folder locustfiles/ yang dijalankan apa adanya.
 
 File hanya bisa ditambahkan dengan menyalinnya ke folder itu (tidak ada upload lewat API),
-karena isinya kode Python yang dieksekusi oleh Locust.
+karena isinya kode Python yang dieksekusi oleh Locust. Pembaruan dari sumber tetap: locustfile_sync.py.
 """
 from __future__ import annotations
 

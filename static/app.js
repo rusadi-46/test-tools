@@ -268,6 +268,7 @@ $("qToScn").addEventListener("click", guard(async () => {
 const envHint = (e) => (e.computed ? "(dihitung di file)" : e.default === null ? "(tanpa default)" : e.default === "" ? '"" (kosong)' : e.default);
 function renderCustomForm() {
   const f = LF.find((x) => x.name === $("cFile").value);
+  $("cUpdateBtn").hidden = !f?.updatable;
   if (!f) {
     $("cTags").innerHTML = '<span class="text-muted small">-</span>'; $("cEnv").innerHTML = ""; $("cEnvN").textContent = 0; $("cDocBox").hidden = true;
     return;
@@ -315,6 +316,18 @@ const loadLocustfiles = guard(async () => {
   $("cFile").innerHTML = LF.length ? LF.map((f) => `<option ${f.name === keep ? "selected" : ""}>${esc(f.name)}</option>`).join("") : '<option value="">(folder locustfiles/ kosong)</option>';
   renderCustomForm();
 });
+$("cUpdateBtn").addEventListener("click", guard(async () => {
+  const btn = $("cUpdateBtn"), name = $("cFile").value;
+  btn.disabled = true;
+  try {
+    const r = await api(`/locustfiles/${encodeURIComponent(name)}/update`, { method: "POST" });
+    if (!r.changed) { toast(`${name} sudah versi terbaru`); return; }
+    localStorage.setItem("lffile", name);
+    await loadLocustfiles(); refreshRunInfo();
+    const info = [r.tags_added.length && `tag baru: ${r.tags_added.join(", ")}`, r.tags_removed.length && `tag hilang: ${r.tags_removed.join(", ")}`].filter(Boolean);
+    toast([`${name} diperbarui. Pilih ulang tag dan isi lagi env rahasia`, ...info].join(". "), r.tags_removed.length ? "warning" : "success");
+  } finally { btn.disabled = false; }
+}));
 const customTags = () => [...document.querySelectorAll("[data-ctag]:checked")].map((x) => x.value);
 // "" = kirim string kosong (mis. PROXY_URL="" untuk mematikan proxy); field kosong = pakai default file
 const customEnv = () => Object.fromEntries([...document.querySelectorAll("[data-cenv]")].filter((x) => x.value.trim())

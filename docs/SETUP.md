@@ -204,6 +204,7 @@ docker run --rm -v testforge_testforge-data:/d -v "$PWD":/b alpine tar czf /b/te
 
 - Rahasia scenario (`${NAMA}`) dan UAT (`UAT_*`) ditaruh di `.env`, lalu `docker compose up -d` agar dimuat ulang. `.env` sudah ada di `.gitignore`.
 - Scenario dan locustfile ikut di-copy ke image saat build. Untuk mengubahnya tanpa build ulang, mount folder dari host dengan menambahkan di `volumes:` compose, mis. `./scenarios:/app/scenarios`.
+- Tombol **Update file** (locustfile) di Docker butuh dua mount: `./locustfiles:/app/locustfiles` (bisa ditulis uid 10001) dan folder sumber, mis. `/path/ke/locust:/sumber:ro`, lalu isi path `/sumber/locustfile.py` di `locustfiles/sources.json`. Tanpa itu, jalankan update di host lalu build ulang image.
 - Upload UAT: taruh file di volume data pada `/app/data/uat_files` (mis. `docker compose cp berkas.pdf testforge:/app/data/uat_files/`).
 
 ### 3.5 Batasan di Docker

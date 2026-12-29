@@ -4,6 +4,35 @@ import time
 from pathlib import Path
 
 
+def _update_locustfiles(name: str | None) -> int:
+    from . import locustfile_sync as sync
+
+    failed = False
+    try:
+        names = [name] if name else list(sync.sources())
+    except sync.CustomError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    if not names:
+        print("belum ada sumber di locustfiles/sources.json", file=sys.stderr)
+        return 1
+    for n in names:
+        try:
+            r = sync.update(n)
+        except sync.CustomError as exc:
+            print(f"{n}: GAGAL, {exc}", file=sys.stderr)
+            failed = True
+            continue
+        if not r["changed"]:
+            print(f"{n}: sudah versi terbaru")
+            continue
+        print(f"{n}: diperbarui" + (f", versi lama di {r['backup']}" if r["backup"] else ""))
+        for label, key in (("tag baru", "tags_added"), ("tag hilang", "tags_removed")):
+            if r[key]:
+                print(f"  {label}: {', '.join(r[key])}")
+    return 1 if failed else 0
+
+
 def main() -> int:
     p = argparse.ArgumentParser(prog="stresstest", description="TestForge: uji beban dan verifikasi DB/Redis (CLI)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -22,7 +51,12 @@ def main() -> int:
     r.add_argument("--no-checks", action="store_true")
     r.add_argument("-p", "--processes", type=int, help="jumlah proses Locust (default otomatis: 1 per 100 user, maks jumlah core)")
 
+    u = sub.add_parser("update-locustfile", help="timpa locustfile dengan versi terbaru dari sumbernya (locustfiles/sources.json)")
+    u.add_argument("name", nargs="?", help="nama file; kosong = semua yang punya sumber")
+
     args = p.parse_args()
+    if args.cmd == "update-locustfile":
+        return _update_locustfiles(args.name)
     if args.cmd == "serve":
         try:
             import uvicorn

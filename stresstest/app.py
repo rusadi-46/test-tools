@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import checks as checks_mod
-from . import custom, quick
+from . import custom, locustfile_sync, quick
 from .quick import QuickSpec
 from pydantic import ValidationError
 
@@ -375,12 +375,29 @@ def system_info() -> dict:
 def list_locustfiles() -> list[dict]:
     """Locustfile kustom di folder locustfiles/ beserta tag dan env yang dibaca statis."""
     out = []
+    try:
+        sources = locustfile_sync.sources()
+    except custom.CustomError:  # sources.json rusak: daftar tetap tampil, pesan muncul saat tombol update ditekan
+        sources = dict.fromkeys(custom.list_files())
     for name in custom.list_files():
         try:
             out.append(custom.inspect_file(custom.LOCUSTFILE_DIR / name))
         except (SyntaxError, UnicodeDecodeError) as exc:
             out.append({"name": name, "error": f"{type(exc).__name__}: {exc}", "doc": "", "tags": [], "env": []})
+        out[-1]["updatable"] = name in sources
     return out
+
+
+@api.post("/locustfiles/{name}/update")
+def update_locustfile(name: str) -> dict:
+    """Timpa locustfile dari sumber di locustfiles/sources.json. Tidak menerima isi maupun path dari request."""
+    try:
+        with manager.idle():
+            return locustfile_sync.update(name)
+    except RunBusy as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except custom.CustomError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @api.post("/runs/custom")

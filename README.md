@@ -85,6 +85,14 @@ endpoints:
 
 Locustfile yang sudah ada bisa dijalankan apa adanya: salin file `.py` ke folder `locustfiles/` (sengaja tidak ada upload lewat UI karena isinya kode yang dieksekusi), lalu di Uji Beban pilih **Locustfile**. Tag `@tag(...)` dan `os.getenv(...)` dibaca statis dari file untuk mengisi form. Statistik live tetap tampil lewat plugin. `environment.process_exit_code = 1` dari skrip dianggap **Tidak lolos**, dan output mulai baris `=== RINGKASAN` ditampilkan di kesimpulan. Contoh: `locustfiles/overquota_order.py`.
 
+**Update file dari sumber.** Tombol **Update file** di samping pilihan locustfile (atau `python -m stresstest update-locustfile [nama.py]`) langsung menimpa file dengan versi terbaru dari sumber yang terdaftar di `locustfiles/sources.json`:
+
+```json
+{ "overquota_order.py": "../../../../laragon/www/locust/locustfile.py" }
+```
+
+Path relatif dihitung dari root project; path absolut juga bisa. Default host, proxy, Redis, dan `ticket_id` otomatis disamarkan. Update ditolak bila ada run berjalan, sumber bukan locustfile yang valid, atau masih memuat IP internal maupun default password/token/secret. Versi sebelumnya disimpan di `data/locustfile-backup/<nama>.bak` (satu versi).
+
 ## Watch Redis
 
 Pantau key Redis selama run, misalnya sisa quota. Bagian `watch:` di scenario (atau form Locustfile kustom):
