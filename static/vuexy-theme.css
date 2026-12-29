@@ -526,3 +526,20 @@ body.lb-open { overflow:hidden; }
 .lb-video { max-width:100%; max-height:100%; margin:auto; background:#000; border-radius:.25rem; }
 #uatPickAll, #uatPickNone { color:#7367f0; text-decoration:none; font-size:.8125rem; }
 #uatPickAll:hover, #uatPickNone:hover { text-decoration:underline; color:#675dd8; }
+
+/* ---------- Uji Beban: form ringkas, bisa dilipat ---------- */
+.run-panel-wide.collapsed .run-panel-body { display:none; }
+.run-panel-wide .run-panel-foot { align-items:center; flex-wrap:wrap; }
+.run-plan { flex:1 1 260px; min-width:0; font-size:.875rem; overflow-wrap:anywhere; }
+.run-panel-wide .panel-step { padding-bottom:.85rem; }
+.run-panel-wide .step-title { margin-bottom:.6rem; }
+.step-optional { font-weight:400; text-transform:none; letter-spacing:0; color:#8c8a97; }
+.run-panel-wide .preset { flex-direction:row; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+.run-panel-wide .scn-summary { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); column-gap:1rem; }
+.run-panel-wide .scn-summary > :nth-child(-n+2), .run-panel-wide .scn-summary > :not(.sum-row) { grid-column:1 / -1; }
+.script-box { margin-top:.4rem; font-size:.8125rem; }
+.script-box summary { cursor:pointer; font-weight:600; }
+#stats .card-body { padding:.65rem .75rem; gap:.65rem; }
+#stats .stat-value { font-size:1.25rem; }
+#runTabs .run-tabs .nav-link { padding:.7rem .55rem .6rem; }
+@media (max-width: 1699.98px) { #runTabs .run-tabs .nav-link > i { display:none; } }

@@ -175,15 +175,15 @@
     const c = w.config;
     $(p + "Info").textContent = `${w.samples} sampel tiap ${c.interval} dtk · ${w.keys.length} key${c.connection ? " · koneksi " + c.connection : ""}`
       + (c.pattern_resolved ? ` · pola ${c.pattern_resolved}` : "");
-    $(p + "Alert").innerHTML = (w.alerts.length ? `<div class="alert alert-danger py-2"><b>Kemungkinan oversell:</b> ${w.alerts.length} key sempat di bawah ${esc(c.alert_below)}.</div>` : "")
+    setHtml($(p + "Alert"), (w.alerts.length ? `<div class="alert alert-danger py-2"><b>Kemungkinan oversell:</b> ${w.alerts.length} key sempat di bawah ${esc(c.alert_below)}.</div>` : "")
       + (w.error ? `<div class="alert alert-warning py-2">Error terakhir dari Redis (${w.errors}x, sampling diperlambat): ${esc(w.error)}</div>` : "")
-      + (w.truncated ? '<div class="alert alert-warning py-2">Daftar key dari pola terpotong (batas Maks key atau batas scan). Persempit pola agar semua key terpantau.</div>' : "");
-    $(p + "Rows").innerHTML = w.keys.map((k) => `<tr class="${k.alert ? "table-danger" : ""}"><td class="mono small watch-key">${esc(k.key)}</td>
+      + (w.truncated ? '<div class="alert alert-warning py-2">Daftar key dari pola terpotong (batas Maks key atau batas scan). Persempit pola agar semua key terpantau.</div>' : ""));
+    setHtml($(p + "Rows"), w.keys.map((k) => `<tr class="${k.alert ? "table-danger" : ""}"><td class="mono small watch-key">${esc(k.key)}</td>
       <td class="text-end mono">${f(k.first)}</td><td class="text-end mono fw-semibold">${k.last === null ? esc(k.raw ?? "-") : f(k.last)}</td>
       <td class="text-end mono ${k.delta < 0 ? "text-danger" : k.delta > 0 ? "text-success" : ""}">${k.delta > 0 ? "+" : ""}${f(k.delta)}</td>
       <td class="text-end mono">${f(k.min)}</td><td>${spark(k.series, c.alert_below)}</td>
       <td>${k.alert ? '<span class="badge bg-label-danger">di bawah batas</span>' : k.last === null && k.raw === null ? '<span class="badge bg-label-secondary">tidak ada</span>' : '<span class="badge bg-label-success">ok</span>'}</td></tr>`).join("")
-      || '<tr><td colspan="7" class="text-center text-muted py-3">Belum ada key terbaca.</td></tr>';
+      || '<tr><td colspan="7" class="text-center text-muted py-3">Belum ada key terbaca.</td></tr>');
     $(p + "Foot").textContent = "Diurutkan: key bermasalah dulu, lalu perubahan terbesar. Grafik menampilkan maks 6 key teratas.";
     const top = w.keys.filter((k) => k.series.some((v) => v !== null)).slice(0, 6);
     $(p + "ChartBox").hidden = !top.length || w.times.length < 2;
@@ -220,11 +220,11 @@
     const c = w.config, done = w.queries.some((q) => q.after);
     $("dbwInfo").textContent = `${w.queries.length} query · dijalankan di awal dan di akhir run (read-only)${c.connection ? " · koneksi " + c.connection : ""}`
       + (done ? "" : " · hasil akhir diambil setelah run selesai");
-    $("dbwAlert").innerHTML = (w.alerts.length ? `<div class="alert alert-danger py-2"><b>Di bawah batas ${esc(c.alert_below)}:</b> ${w.alerts.map(esc).join(", ")}.</div>` : "")
-      + (w.error ? `<div class="alert alert-warning py-2">Query DB tidak berjalan: ${esc(w.error)}</div>` : "");
+    setHtml($("dbwAlert"), (w.alerts.length ? `<div class="alert alert-danger py-2"><b>Di bawah batas ${esc(c.alert_below)}:</b> ${w.alerts.map(esc).join(", ")}.</div>` : "")
+      + (w.error ? `<div class="alert alert-warning py-2">Query DB tidak berjalan: ${esc(w.error)}</div>` : ""));
     const m = (label, val, cls = "") => `<div class="ep-m"><span>${label}</span><b class="${cls}">${val}</b></div>`;
     const v = (x) => (!x ? "-" : x.error ? "error" : typeof x.value === "number" ? f(x.value) : cellVal(x.value));
-    $("dbwRows").innerHTML = w.queries.map((q) => {
+    setHtml($("dbwRows"), w.queries.map((q) => {
       const status = q.alert ? '<span class="badge bg-label-danger">di bawah batas</span>' : q.error ? '<span class="badge bg-label-warning">error</span>'
         : q.after ? '<span class="badge bg-label-success">ok</span>' : '<span class="badge bg-label-secondary">menunggu akhir run</span>';
       const ms = [q.before, q.after].filter(Boolean).map((x) => f(x.ms)).join(" / ");
@@ -237,6 +237,6 @@
         <div class="dbw-phases"><div><div class="small text-muted mb-1">Hasil awal</div>${resultRows(q.before)}</div>
           <div><div class="small text-muted mb-1">Hasil akhir</div>${resultRows(q.after)}</div></div>
       </article>`;
-    }).join("") || '<div class="empty-state">Belum ada hasil query.</div>';
+    }).join("") || '<div class="empty-state">Belum ada hasil query.</div>');
   };
 })();

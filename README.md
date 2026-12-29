@@ -85,6 +85,14 @@ endpoints:
 
 Locustfile yang sudah ada bisa dijalankan apa adanya: salin file `.py` ke folder `locustfiles/` (sengaja tidak ada upload lewat UI karena isinya kode yang dieksekusi), lalu di Uji Beban pilih **Locustfile**. Tag `@tag(...)` dan `os.getenv(...)` dibaca statis dari file untuk mengisi form. Statistik live tetap tampil lewat plugin. `environment.process_exit_code = 1` dari skrip dianggap **Tidak lolos**, dan output mulai baris `=== RINGKASAN` ditampilkan di kesimpulan. Contoh: `locustfiles/overquota_order.py`.
 
+**Update file dari sumber.** Tombol **Update file** di samping pilihan locustfile (atau `python -m stresstest update-locustfile [nama.py]`) langsung menimpa file dengan versi terbaru dari sumber yang terdaftar di `locustfiles/sources.json`:
+
+```json
+{ "overquota_order.py": "../../../../laragon/www/locust/locustfile.py" }
+```
+
+Path relatif dihitung dari root project; path absolut juga bisa. Default host, proxy, Redis, dan `ticket_id` otomatis disamarkan. Update ditolak bila ada run berjalan, sumber bukan locustfile yang valid, atau masih memuat IP internal maupun default password/token/secret. Versi sebelumnya disimpan di `data/locustfile-backup/<nama>.bak` (satu versi).
+
 ## Watch Redis
 
 Pantau key Redis selama run, misalnya sisa quota. Bagian `watch:` di scenario (atau form Locustfile kustom):
@@ -135,7 +143,18 @@ Scenario hasil konversi `locustfiles/overquota_order.py` (channel pwa, endpoint 
 | `overquota_ktp_valid.yaml` | `promo_ktp_valid` (L-11) | NIK sesuai regional lolos sampai quota habis; `invalid_nik` = gagal | `NIK_PREFIX_VALID`, `QUOTA_KEY` |
 | `overquota_ktp_invalid.yaml` | `promo_ktp_invalid` (L-12) | NIK di luar regional selalu `invalid_nik`; order sukses = gagal, quota tidak berubah | `QUOTA_KEY` |
 
-Ganti `ticket_id` di body dan pola Watch sesuai tiket uji (KTP: tiket `promo_ktp=true`). Skenario yang butuh no HP/NIK tetap per user (`limit_user`, L-17), sinkronisasi serentak (`n03_bersamaan`), atau rekap per no HP tetap dijalankan lewat Locustfile `overquota_order.py`.
+Ganti `ticket_id` di body dan pola Watch sesuai tiket uji (KTP: tiket `promo_ktp=true`). Skenario yang butuh akun/NIK tetap per user (`limit_user`, L-17), sinkronisasi serentak (`n03_bersamaan`), atau rekap per akun tetap dijalankan lewat Locustfile `overquota_order.py`.
+
+Kelompok skenario di Locustfile `overquota_order.py` (daftar lengkap ada di petunjuk file, pilih **satu tag** per run):
+
+| Tag | Users | Env tambahan |
+|---|---|---|
+| `quota_*`, `n02`, `n03`, `qty_include`, `multi_ticket*`, `tier_rebutan`, `flush_redis` | sampai 50 | `SISA_QUOTA_AWAL`; tiket paket: `QTY_INCLUDE`; akses Redis untuk `quota_penuh` dan `flush_redis` |
+| `limit_*`, `order_limit*`, `additional_*`, `promo_ktp_*` | sampai 50 | `LIMIT_ORDER` / `LIMIT_PENDING`; tiket KTP: `SUBJEK=dc` |
+| `n04` sampai `n14` (callback engine) | **1** | `NOTIF_SECRET_ID` |
+| `semua_status`, `s01` sampai `s13` (EX/FL, reopen, bulk lewat API) | **1**, durasi `10m` | `INTERNAL_SECRET`, `REDIS_PREFIX`, `PRODUCT_ID`, `REDIS_HOST` |
+
+`semua_status` menghapus key quota tiket uji agar dibangun ulang dari DB: pakai produk dan tanggal khusus uji. File ini salinan dari `laragon/www/locust/locustfile.py`; perbarui lewat tombol **Update file**, jangan diedit langsung karena akan tertimpa.
 
 `${ENV}` diganti di header, path, query, body, cookie, kredensial login, proxy, cek, dan Watch. Run ditolak sebelum mulai bila env yang dipakai belum di-set (env di bagian `checks` hanya diwajibkan bila cek DB/Redis aktif).
 

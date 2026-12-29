@@ -1,4 +1,7 @@
 """Locustfile kustom (dijalankan apa adanya) dan fitur engine untuk konversi skenario overquota."""
+import subprocess
+import sys
+
 import pytest
 from fastapi import HTTPException
 
@@ -51,7 +54,20 @@ def test_inspect_reads_tags_env_doc_without_executing(tmp_path):
 def test_user_locustfile_is_inspectable():
     info = custom.inspect_file(custom.LOCUSTFILE_DIR / "overquota_order.py")
     assert {"quota_rebutan", "limit_user", "n03_bersamaan"} <= set(info["tags"])
-    assert {"CHANNEL", "SISA_QUOTA_AWAL", "TICKET_ID"} <= {e["name"] for e in info["env"]}
+    assert {"semua_status", "s13_antar_channel", "tier_rebutan", "n04_callback_dobel"} <= set(info["tags"])
+    assert {"CHANNEL", "SISA_QUOTA_AWAL", "TICKET_ID", "QTY_INCLUDE"} <= {e["name"] for e in info["env"]}
+    assert len(info["env"]) <= 60  # batas env di POST /api/runs/custom
+
+
+@pytest.mark.parametrize("tag, kelas", [("quota_rebutan", "OverquotaUser"), ("n04_callback_dobel", "CallbackUser"),
+                                        ("semua_status", "StatusUser")])
+def test_overquota_class_follows_tag(tag, kelas):
+    """UI tidak mengirim nama kelas, jadi file harus memilihnya sendiri dari tag."""
+    code = ("import sys; from types import SimpleNamespace as N; sys.path.insert(0, 'locustfiles'); import overquota_order as o; "
+            "e = N(parsed_options=N(tags=[sys.argv[1]], user_classes=[]), user_classes=[o.OverquotaUser, o.CallbackUser, o.StatusUser]); "
+            "o._pilih_kelas(e); print(*[u.__name__ for u in e.user_classes])")
+    out = subprocess.run([sys.executable, "-B", "-c", code, tag], cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert out.stdout.split() == [kelas], out.stderr
 
 
 @pytest.mark.parametrize("name", ["../x.py", "a/b.py", "x.sh", "", "x" * 70 + ".py"])
