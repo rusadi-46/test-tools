@@ -136,26 +136,27 @@ class RunManager:
                              "set lalu restart server console")
         nproc = resolve_processes(processes, users)
         run_id = self._claim()
-        d = self._dir(run_id)
-        d.mkdir(parents=True)
-        (d / "scenario.json").write_text(scenario.model_dump_json(indent=2), encoding="utf-8")
-        meta = {
-            "id": run_id, "name": scenario.name, "status": "queued", "started_at": time.time(),
-            "finished_at": None, "error": None,
-            "params": {"users": users, "spawn_rate": spawn_rate, "duration": duration,
-                       "proxy_mode": scenario.proxy.mode, "proxy_ratio": scenario.proxy.ratio,
-                       "host": scenario.host, "checks": run_checks_enabled, "processes": nproc,
-                       "http_client": scenario.http_client,
-                       "shape": {"type": scenario.shape.type, "total_seconds": scenario.shape.total_seconds(),
-                                 "max_users": scenario.shape.max_users(), "stages": len(stages)}},
-            "checks": {"before": None, "after": None, "evaluation": []},
-            "summary": None,
-            "slo": [],
-            "stage_report": None,
-        }
-        self._save(run_id, meta)
-        threading.Thread(target=self._worker, args=(run_id, scenario, meta, users, spawn_rate, duration,
-                                                    run_checks_enabled, settle_seconds, nproc), daemon=True).start()
+        with self._releasing(run_id):
+            d = self._dir(run_id)
+            d.mkdir(parents=True)
+            (d / "scenario.json").write_text(scenario.model_dump_json(indent=2), encoding="utf-8")
+            meta = {
+                "id": run_id, "name": scenario.name, "status": "queued", "started_at": time.time(),
+                "finished_at": None, "error": None,
+                "params": {"users": users, "spawn_rate": spawn_rate, "duration": duration,
+                           "proxy_mode": scenario.proxy.mode, "proxy_ratio": scenario.proxy.ratio,
+                           "host": scenario.host, "checks": run_checks_enabled, "processes": nproc,
+                           "http_client": scenario.http_client,
+                           "shape": {"type": scenario.shape.type, "total_seconds": scenario.shape.total_seconds(),
+                                     "max_users": scenario.shape.max_users(), "stages": len(stages)}},
+                "checks": {"before": None, "after": None, "evaluation": []},
+                "summary": None,
+                "slo": [],
+                "stage_report": None,
+            }
+            self._save(run_id, meta)
+            threading.Thread(target=self._worker, args=(run_id, scenario, meta, users, spawn_rate, duration,
+                                                        run_checks_enabled, settle_seconds, nproc), daemon=True).start()
         return run_id
 
     def start_custom(self, path: Path, *, tags: list[str], env: dict[str, str], users: int, spawn_rate: float,
@@ -172,28 +173,29 @@ class RunManager:
         # multi-proses hanya bila diminta eksplisit, tidak otomatis
         nproc = resolve_processes(processes, users)
         run_id = self._claim()
-        d = self._dir(run_id)
-        d.mkdir(parents=True)
-        meta = {
-            "id": run_id, "name": path.stem, "mode": "locustfile", "status": "queued", "started_at": time.time(),
-            "finished_at": None, "error": None, "exit_code": None, "script_summary": None,
-            "params": {"users": users, "spawn_rate": spawn_rate, "duration": duration, "proxy_mode": "-",
-                       "proxy_ratio": None, "host": env.get("LOCUST_HOST") or "(dari locustfile)", "checks": False,
-                       "shape": {"type": "constant", "total_seconds": 0, "max_users": 0, "stages": 0},
-                       "file": path.name, "tags": tags, "env": mask_env(env), "processes": nproc},
-            "checks": {"before": None, "after": None, "evaluation": []},
-            "summary": None, "slo": [], "stage_report": None,
-        }
-        self._save(run_id, meta)
-        cmd = [sys.executable, "-m", "locust", "-f", f"{LIVE_PLUGIN},{path}", "--headless", "-u", str(users),
-               "-r", str(spawn_rate), "-t", duration, "--csv", str(d / "stats"), "--csv-full-history",
-               "--stop-timeout", "5", "--only-summary",
-               # exit code hanya dari skrip (environment.process_exit_code), bukan karena ada request gagal
-               "--exit-code-on-error", "0", *_process_args(nproc)]
-        if tags:
-            cmd += ["--tags", *tags]
-        threading.Thread(target=self._custom_worker, args=(run_id, meta, cmd, env, watch, watch_db, settle_seconds),
-                         daemon=True).start()
+        with self._releasing(run_id):
+            d = self._dir(run_id)
+            d.mkdir(parents=True)
+            meta = {
+                "id": run_id, "name": path.stem, "mode": "locustfile", "status": "queued", "started_at": time.time(),
+                "finished_at": None, "error": None, "exit_code": None, "script_summary": None,
+                "params": {"users": users, "spawn_rate": spawn_rate, "duration": duration, "proxy_mode": "-",
+                           "proxy_ratio": None, "host": env.get("LOCUST_HOST") or "(dari locustfile)", "checks": False,
+                           "shape": {"type": "constant", "total_seconds": 0, "max_users": 0, "stages": 0},
+                           "file": path.name, "tags": tags, "env": mask_env(env), "processes": nproc},
+                "checks": {"before": None, "after": None, "evaluation": []},
+                "summary": None, "slo": [], "stage_report": None,
+            }
+            self._save(run_id, meta)
+            cmd = [sys.executable, "-m", "locust", "-f", f"{LIVE_PLUGIN},{path}", "--headless", "-u", str(users),
+                   "-r", str(spawn_rate), "-t", duration, "--csv", str(d / "stats"), "--csv-full-history",
+                   "--stop-timeout", "5", "--only-summary",
+                   # exit code hanya dari skrip (environment.process_exit_code), bukan karena ada request gagal
+                   "--exit-code-on-error", "0", *_process_args(nproc)]
+            if tags:
+                cmd += ["--tags", *tags]
+            threading.Thread(target=self._custom_worker, args=(run_id, meta, cmd, env, watch, watch_db, settle_seconds),
+                             daemon=True).start()
         return run_id
 
     @contextmanager
@@ -203,6 +205,16 @@ class RunManager:
             if self._active:
                 raise RunBusy(f"run {self._active} masih berjalan, tunggu selesai atau hentikan dulu")
             yield
+
+    @contextmanager
+    def _releasing(self, run_id: str):
+        """Persiapan run yang gagal (mis. disk penuh) harus melepas kunci, kalau tidak semua run berikutnya ditolak."""
+        try:
+            yield
+        except BaseException:
+            shutil.rmtree(self._dir(run_id), ignore_errors=True)
+            self._active = None
+            raise
 
     def _claim(self) -> str:
         with self._lock:
@@ -246,9 +258,11 @@ class RunManager:
                     if w:
                         w.stop()
             meta["finished_at"] = time.time()
-            self._save(run_id, meta)
-            self._proc = None
-            self._active = None
+            try:
+                self._save(run_id, meta)
+            finally:
+                self._proc = None
+                self._active = None
 
     @staticmethod
     def _start_watch(d: Path, cfg, kind: str = "redis"):
@@ -339,9 +353,11 @@ class RunManager:
                 if w:
                     w.stop()
             meta["finished_at"] = time.time()
-            self._save(run_id, meta)
-            self._proc = None
-            self._active = None
+            try:
+                self._save(run_id, meta)
+            finally:
+                self._proc = None
+                self._active = None
 
     @staticmethod
     def _read_live(d: Path) -> dict | None:

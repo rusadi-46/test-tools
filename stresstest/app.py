@@ -416,8 +416,9 @@ def start_custom_run(body: CustomRunIn) -> dict:
 
 
 @api.get("/runs")
-def runs() -> dict:
-    return {"current": manager.current_id(), "history": manager.history()}
+def runs(limit: int = Query(30, ge=1, le=1000)) -> dict:
+    return {"current": manager.current_id(), "history": manager.history(limit),
+            "total": sum(1 for _ in manager.runs_dir.glob("*/meta.json"))}
 
 
 @api.get("/runs/{run_id}")

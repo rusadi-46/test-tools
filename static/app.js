@@ -7,18 +7,36 @@ const STATUS = {
 };
 
 /* ---------- API ---------- */
+const FIELD_LABEL = { users: "User", spawn_rate: "Spawn /dtk", duration: "Durasi", processes: "Proses CPU", url: "URL", expect_status: "Status sukses", max_p95_ms: "SLO p95", max_fail_pct: "SLO gagal" };
+const apiError = (d) => (Array.isArray(d)
+  ? "Isian belum benar. " + d.map((e) => { const f = (e.loc || []).filter((x) => typeof x === "string").pop(); return `${FIELD_LABEL[f] || f}: ${e.msg}`; }).join("; ")
+  : d);
 async function api(path, opts = {}) {
   const headers = { "Content-Type": "application/json", "X-API-Token": $("token").value || localStorage.getItem("token") || "" };
   const res = await fetch("/api" + path, { ...opts, headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
   const ct = res.headers.get("content-type") || "";
   const data = ct.includes("json") ? await res.json() : await res.text();
   if (res.status === 401) { $("token").classList.remove("d-none"); }
-  if (!res.ok) throw new Error(typeof data === "string" ? data : data.detail || res.statusText);
+  if (!res.ok) throw new Error(typeof data === "string" ? data : apiError(data.detail) || res.statusText);
   return data;
 }
 function toast(msg, kind = "primary") {
   const t = $("toast"); t.className = `toast align-items-center border-0 text-bg-${kind}`;
   $("toastBody").textContent = msg; bootstrap.Toast.getOrCreateInstance(t, { delay: 4500 }).show();
+}
+/* Hasil run di-polling tiap 1,5 dtk: tulis DOM hanya bila isinya berubah, dan pertahankan posisi gulir serta
+   <details> yang terbuka, agar pembaca tidak terlempar kembali ke atas. */
+function setHtml(el, html) {
+  if (el._html === html) return;
+  const sel = "details, pre, .dbw-rows, .table-responsive";
+  const keep = [...el.querySelectorAll(sel)].map((n) => [n.open, n.scrollTop, n.scrollLeft]);
+  el.innerHTML = html; el._html = html;
+  el.querySelectorAll(sel).forEach((n, i) => {
+    if (!keep[i]) return;
+    const [open, top, left] = keep[i];
+    if (n.tagName === "DETAILS") n.open = open;
+    n.scrollTop = top; n.scrollLeft = left;
+  });
 }
 const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, "danger"); } };
 
@@ -143,7 +161,7 @@ $("validateBtn").addEventListener("click", async () => {
 });
 
 /* ---------- run ---------- */
-let viewing = null, scenarioInfo = null;
+let viewing = null, scenarioInfo;  // undefined = belum divalidasi, null = tidak valid
 const toasted = new Set();
 const ACTIVE = ["queued", "checking_before", "running", "checking_after"];
 $("proxyMode").addEventListener("change", () => { $("ratioWrap").hidden = $("proxyMode").value !== "mixed"; });
@@ -156,7 +174,7 @@ const PRESETS = {
   stress: { users: 200, rate: 20, duration: "10m", hint: "Stress: di atas beban normal untuk mencari batas. Untuk titik patah per tahap, pakai pola beban step di Form Pengaturan." },
   soak: { users: 50, rate: 5, duration: "1h", hint: "Soak: beban sedang dalam waktu lama untuk menemukan kebocoran memori/koneksi." },
 };
-const updateRamp = () => { $("rampEst").textContent = Math.ceil((+$("users").value || 0) / (+$("rate").value || 1)); updateProcs(); };
+const updateRamp = () => { $("rampEst").textContent = Math.ceil((+$("users").value || 0) / (+$("rate").value || 1)); updateProcs(); updatePlan(); };
 
 /* ---------- jumlah proses Locust ---------- */
 let SYS = { cpu_count: 1, processes_supported: false, users_per_process: 100 };
@@ -333,26 +351,55 @@ const customTags = () => [...document.querySelectorAll("[data-ctag]:checked")].m
 const customEnv = () => Object.fromEntries([...document.querySelectorAll("[data-cenv]")].filter((x) => x.value.trim())
   .map((x) => [x.dataset.cenv, x.value.trim() === '""' ? "" : x.value.trim()]));
 
-$("startBtn").addEventListener("click", guard(async () => {
+/* Salah target dengan beban besar bisa menjatuhkan server produksi: minta konfirmasi dulu. */
+const BIG_LOAD_USERS = 200;
+const isLocalTarget = (url) => {
+  try { return /^(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\])$/.test(new URL(url).hostname); }
+  catch { return false; }  // alamat tidak diketahui: anggap bukan lokal
+};
+function confirmBigLoad(target, users, duration) {
+  if (users < BIG_LOAD_USERS || isLocalTarget(target)) return true;
+  return confirm(`Beban besar akan dikirim.\n\nTarget: ${target || "alamat diatur di dalam locustfile"}\nUser: ${users}\nDurasi: ${duration}\n\n`
+    + "Pastikan ini bukan server produksi, atau Anda sudah punya izin pemiliknya.\n\nLanjutkan?");
+}
+let starting = false;
+async function runStarted(id) {
+  viewing = id; toast("Run dimulai", "success");
+  await polling; await poll();  // poll lama (bila ada) dibuang hasilnya karena viewing sudah berganti
+  revealResults();
+}
+const startRun = guard(async () => {
+  const users = +$("users").value, duration = $("duration").value.trim();
   if (isQuick()) {
+    if (!confirmBigLoad($("qUrl").value.trim(), users, duration)) return;
     const r = await api("/runs/quick", { method: "POST", body: {
       spec: quickSpec(), users: +$("users").value, spawn_rate: +$("rate").value, duration: $("duration").value.trim(), processes: procsValue() } });
-    viewing = r.id; toast("Run dimulai", "success"); poll(); revealResults(); return;
+    await runStarted(r.id); return;
   }
   if (isCustom()) {
     if (!$("cFile").value) throw new Error("Belum ada locustfile. Salin file .py ke folder locustfiles/ dulu.");
+    if (!confirmBigLoad(customEnv().LOCUST_HOST, users, duration)) return;
     const r = await api("/runs/custom", { method: "POST", body: {
       file: $("cFile").value, tags: customTags(), env: customEnv(), users: +$("users").value, spawn_rate: +$("rate").value, duration: $("duration").value.trim(),
       watch: window.watchToConfig(customWatchState), watch_db: window.dbWatchToConfig(customDbWatchState), processes: procsValue() || 1 } });
-    viewing = r.id; toast("Run dimulai", "success"); poll(); revealResults(); return;
+    await runStarted(r.id); return;
   }
   const mode = $("proxyMode").value || null;
+  // divalidasi ulang agar konfirmasi memakai target dan pola beban dari isi editor saat ini
+  const s = await api("/scenario/validate", { method: "POST", body: { scenario: ed.value } });
+  const shaped = s.shape.type !== "constant";
+  if (!confirmBigLoad(s.host, shaped ? s.shape.max_users : users, shaped ? fmtDur(s.shape.total_seconds) : duration)) return;
   const r = await api("/runs", { method: "POST", body: {
     scenario: ed.value, users: +$("users").value, spawn_rate: +$("rate").value, duration: $("duration").value.trim(),
     proxy_mode: mode, proxy_ratio: mode === "mixed" ? $("ratio").value / 100 : null, run_checks: $("runChecks").checked,
     processes: procsValue() } });
-  viewing = r.id; toast("Run dimulai", "success"); poll(); revealResults();
-}));
+  await runStarted(r.id);
+});
+$("startBtn").addEventListener("click", async () => {
+  if (starting) return;
+  starting = true; $("startBtn").disabled = true;
+  try { await startRun(); } finally { starting = false; $("startBtn").disabled = !$("liveDot").hidden; }
+});
 // panel atur dan hasil bertumpuk di bawah 1200px: gulir ke hasil agar progres langsung terlihat
 const revealResults = () => {
   if (innerWidth < 1200) $("runResults").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -403,7 +450,7 @@ function renderProgress(run, active) {
 
 /* kesimpulan otomatis setelah run selesai, supaya tidak perlu membaca semua tabel */
 function renderVerdict(run, sum) {
-  if (ACTIVE.includes(run.status)) { $("verdict").innerHTML = ""; return; }
+  if (ACTIVE.includes(run.status)) { setHtml($("verdict"), ""); return; }
   const t = sum && sum.total, bad = [], warn = [];
   if (run.status === "failed") bad.push("Run gagal dijalankan: " + (run.error || "lihat tab Log"));
   if (run.mode === "locustfile" && run.exit_code) bad.push(`Skrip melaporkan pelanggaran (exit code ${run.exit_code}).`);
@@ -427,19 +474,19 @@ function renderVerdict(run, sum) {
   if (run.status === "stopped") warn.push("Run dihentikan manual sebelum durasi selesai.");
   const [cls, icon, title] = bad.length ? ["danger", "ti-circle-x", "Tidak lolos"] : warn.length ? ["warning", "ti-alert-circle", "Perlu ditinjau"] : ["success", "ti-circle-check", "Lolos"];
   const line = t ? `${fmt(t.requests)} request · gagal ${fp.toFixed(2)}% · median ${fmt(t.median)} ms · p95 ${fmt(t.p95)} ms` : "Tidak ada data request.";
-  $("verdict").innerHTML = `<div class="verdict bg-label-${cls}"><i class="ti ${icon}" aria-hidden="true"></i><div><b>${title}.</b> <span>${line}</span>
+  setHtml($("verdict"), `<div class="verdict bg-label-${cls}"><i class="ti ${icon}" aria-hidden="true"></i><div><b>${title}.</b> <span>${line}</span>
     ${bad.concat(warn).length ? `<ul>${bad.concat(warn).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-    ${run.script_summary ? `<pre class="script-summary">${esc(run.script_summary)}</pre>` : ""}</div></div>`;
+    ${run.script_summary ? `<details class="script-box"><summary>Lihat ringkasan dari skrip</summary><pre class="script-summary">${esc(run.script_summary)}</pre></details>` : ""}</div></div>`);
 }
 
 function renderRatio(entries, total, run) {
   const otherScn = run && run.mode !== "locustfile" && (!scenarioInfo || run.name !== scenarioInfo.name);
   if (run && (run.mode === "locustfile" || otherScn)) {
-    $("ratioBody").innerHTML = `<p class="small text-muted mb-2">${run.mode === "locustfile" ? "Locustfile kustom: bobot task tidak dibaca" : "Run ini bukan dari scenario yang sedang dibuka"}, jadi yang ditampilkan porsi request yang benar-benar terkirim.</p>`
+    setHtml($("ratioBody"), `<p class="small text-muted mb-2">${run.mode === "locustfile" ? "Locustfile kustom: bobot task tidak dibaca" : "Run ini bukan dari scenario yang sedang dibuka"}, jadi yang ditampilkan porsi request yang benar-benar terkirim.</p>`
       + (entries.map((e) => { const pct = total ? (e.requests / total) * 100 : 0;
         return `<div class="ratio-row"><span class="text-truncate" title="${esc(e.name)}"><span class="badge bg-label-primary me-1">${esc(e.method)}</span>${esc(e.name)}</span>
           <div class="ratio-bar"><div style="width:${pct.toFixed(1)}%"></div></div><span class="text-end mono">${pct.toFixed(1)}%</span></div>`; }).join("")
-      || '<div class="empty-state">Belum ada request.</div>');
+      || '<div class="empty-state">Belum ada request.</div>'));
     return;
   }
   const s = scenarioInfo;
@@ -448,7 +495,7 @@ function renderRatio(entries, total, run) {
   const wsum = eps.reduce((a, e) => a + e.weight, 0) || 1;
   const actual = (name) => entries.filter((x) => x.name === name || x.name.startsWith(name + " [")).reduce((a, x) => a + x.requests, 0);
   const seq = s.flow === "sequence";
-  $("ratioBody").innerHTML = `<p class="small text-muted mb-2">${seq ? "Flow <b>sequence</b>: tiap user menjalankan semua endpoint berurutan, jadi bobot tidak dipakai." : "Porsi request per endpoint menurut bobot (<code>weight</code>) scenario, dibandingkan dengan yang benar-benar terkirim."}</p>
+  setHtml($("ratioBody"), `<p class="small text-muted mb-2">${seq ? "Flow <b>sequence</b>: tiap user menjalankan semua endpoint berurutan, jadi bobot tidak dipakai." : "Porsi request per endpoint menurut bobot (<code>weight</code>) scenario, dibandingkan dengan yang benar-benar terkirim."}</p>
     <div class="ratio-row small text-muted"><span>Endpoint</span><span>Target</span><span class="text-end">Aktual</span></div>`
     + eps.map((e) => {
       const target = seq ? 100 / eps.length : (e.weight / wsum) * 100;
@@ -456,7 +503,7 @@ function renderRatio(entries, total, run) {
       return `<div class="ratio-row"><span class="text-truncate" title="${esc(e.name)}"><span class="badge bg-label-primary me-1">${esc(e.method)}</span>${esc(e.name)}</span>
         <div class="d-flex align-items-center gap-2"><div class="ratio-bar flex-grow-1"><div style="width:${target.toFixed(1)}%"></div></div><span class="mono small">${target.toFixed(1)}%</span></div>
         <span class="text-end mono">${act === null ? "-" : act.toFixed(1) + "%"}</span></div>`;
-    }).join("") + (s.auth.type === "login" ? '<p class="small text-muted mt-2 mb-0">Request login (<code>auth_login</code>) ikut dihitung di total, jadi porsi aktual endpoint lain sedikit lebih kecil.</p>' : "");
+    }).join("") + (s.auth.type === "login" ? '<p class="small text-muted mt-2 mb-0">Request login (<code>auth_login</code>) ikut dihitung di total, jadi porsi aktual endpoint lain sedikit lebih kecil.</p>' : ""));
 }
 
 function render(run) {
@@ -465,7 +512,7 @@ function render(run) {
   const active = ACTIVE.includes(run.status);
   $("liveDot").hidden = !active;
   $("runClose").hidden = active;
-  $("startBtn").disabled = active; $("stopBtn").disabled = !active;
+  $("startBtn").disabled = active || starting; $("stopBtn").disabled = !active;
   const live = run.live, sum = active ? (live || run.summary) : (run.summary || live);
   const t = sum && sum.total, p = run.params, au = sum && sum.auth;
   $("runHost").textContent = p.host || "";
@@ -481,42 +528,47 @@ function render(run) {
     $("sReq").textContent = fmt(t.requests); $("sRps").textContent = fmt(active ? t.rps : 0);
     $("sFail").textContent = failPct(t).toFixed(1) + "%"; $("sFailN").textContent = fmt(t.failures);
     $("sMed").textContent = fmt(t.median); $("sP95").textContent = fmt(t.p95);
-    $("statRows").innerHTML = sum.entries.map((e) => statCard(e)).join("") || '<div class="empty-state">Belum ada request.</div>';
+    setHtml($("statRows"), sum.entries.map((e) => statCard(e)).join("") || '<div class="empty-state">Belum ada request.</div>');
     // total hanya berguna sebagai pembanding bila endpoint lebih dari satu
-    $("statTotal").innerHTML = sum.entries.length > 1 ? statCard(t, true) : "";
+    setHtml($("statTotal"), sum.entries.length > 1 ? statCard(t, true) : "");
+  } else {
+    for (const id of ["sReq", "sRps", "sFailN", "sMed", "sP95"]) $(id).textContent = "0";
+    $("sFail").textContent = "0%";
+    setHtml($("statRows"), '<div class="empty-state">Belum ada data. Angka muncul beberapa detik setelah run berjalan.</div>');
+    setHtml($("statTotal"), "");
   }
   renderRatio((sum && sum.entries) || [], t && t.requests, run);
 
   const errs = (sum && sum.errors) || [];
   $("cntFail").textContent = errs.reduce((a, e) => a + e.occurrences, 0);
   $("cntFail").className = `badge rounded-pill ms-1 bg-label-${errs.length ? "danger" : "secondary"}`;
-  $("errRows").innerHTML = errs.map((e) => `<tr><td><span class="badge bg-label-primary">${esc(e.method)}</span></td><td class="fw-medium">${esc(e.name)}</td><td class="mono small">${esc(e.error)}</td><td class="text-end">${fmt(e.occurrences)}</td></tr>`).join("")
-    || '<tr><td colspan="4" class="text-center text-muted py-4">Tidak ada kegagalan.</td></tr>';
+  setHtml($("errRows"), errs.map((e) => `<tr><td><span class="badge bg-label-primary">${esc(e.method)}</span></td><td class="fw-medium">${esc(e.name)}</td><td class="mono small">${esc(e.error)}</td><td class="text-end">${fmt(e.occurrences)}</td></tr>`).join("")
+    || '<tr><td colspan="4" class="text-center text-muted py-4">Tidak ada kegagalan.</td></tr>');
 
   const exc = (sum && sum.exceptions) || [];
   $("cntExc").textContent = exc.length;
   $("cntExc").className = `badge rounded-pill ms-1 bg-label-${exc.length ? "danger" : "secondary"}`;
-  $("excList").innerHTML = exc.map((x) => `<details class="exc mb-2"><summary><span class="badge bg-label-danger me-2">${fmt(x.count)}×</span>${esc(x.msg)}</summary><pre class="result mt-2">${esc(x.traceback)}</pre></details>`).join("")
-    || '<div class="empty-state">Tidak ada exception dari kode user Locust.</div>';
+  setHtml($("excList"), exc.map((x) => `<details class="exc mb-2"><summary><span class="badge bg-label-danger me-2">${fmt(x.count)}×</span>${esc(x.msg)}</summary><pre class="result mt-2">${esc(x.traceback)}</pre></details>`).join("")
+    || '<div class="empty-state">Tidak ada exception dari kode user Locust.</div>');
 
   const thr = ((sum && sum.entries) || []).filter((e) => e.throttled);
   $("quotaWrap").hidden = !thr.length; $("quotaEmpty").hidden = !!thr.length;
-  $("quotaRows").innerHTML = thr.map((e) => `<tr><td class="fw-medium">${esc(e.name)}</td><td class="text-end">${fmt(e.throttled)}</td>
-    <td class="text-end">${e.first_throttle_after ?? "-"}</td><td>${esc(e.retry_after ?? "-")}</td></tr>`).join("");
+  setHtml($("quotaRows"), thr.map((e) => `<tr><td class="fw-medium">${esc(e.name)}</td><td class="text-end">${fmt(e.throttled)}</td>
+    <td class="text-end">${e.first_throttle_after ?? "-"}</td><td>${esc(e.retry_after ?? "-")}</td></tr>`).join(""));
   const rep = run.stage_report;
   $("stageWrap").hidden = !rep; $("stageEmpty").hidden = !!rep;
   if (rep) {
     const bp = rep.breakpoint;
-    $("breakAlert").innerHTML = bp
+    setHtml($("breakAlert"), bp
       ? `<div class="alert alert-danger py-2"><b>Titik patah: tahap ${bp.stage} (${bp.users} user).</b> ${esc(bp.reasons.join("; "))}.</div>`
-      : '<div class="alert alert-success py-2">Titik patah tidak terdeteksi: semua tahap dalam batas.</div>';
-    $("stageRows").innerHTML = rep.stages.map((s) => {
+      : '<div class="alert alert-success py-2">Titik patah tidak terdeteksi: semua tahap dalam batas.</div>');
+    setHtml($("stageRows"), rep.stages.map((s) => {
       const first = bp && s.stage === bp.stage;
       const badge = s.rps === null ? '<span class="badge bg-label-secondary">tanpa data</span>' : first ? '<span class="badge bg-label-danger">titik patah</span>'
         : s.breaking ? '<span class="badge bg-label-danger">melewati batas</span>' : '<span class="badge bg-label-success">aman</span>';
       return `<tr class="${first ? "table-danger" : ""}"><td class="fw-medium">${s.stage}</td><td class="text-end">${fmt(s.users)}</td><td>${s.from_s}–${s.to_s} dtk</td>
         <td class="text-end">${fmt(s.rps)}</td><td class="text-end">${fmt(s.p95)}</td><td class="text-end ${s.breaking ? "text-danger" : ""}">${s.fail_pct === null ? "-" : s.fail_pct + "%"}</td><td>${badge}</td></tr>`;
-    }).join("");
+    }).join(""));
   }
   $("cntAna").hidden = !(thr.length || (rep && rep.breakpoint));
 
@@ -525,7 +577,7 @@ function render(run) {
     const e = ev.find((x) => x.name === n);
     return `<tr><td class="fw-medium">${esc(n)}</td><td>${valueCell((c.before || {})[n])}</td><td>${valueCell((c.after || {})[n])}</td><td>${e ? pass(e.passed) : ""} <span class="text-muted small">${esc(e ? e.detail : "")}</span></td></tr>`;
   }).join("") + slo.map((s) => `<tr><td class="fw-medium">${esc(s.name)}</td><td></td><td></td><td>${pass(s.passed)} <span class="text-muted small">${esc(s.detail)}</span></td></tr>`).join("");
-  $("evalRows").innerHTML = verRows || `<tr><td colspan="4" class="text-center text-muted py-4">${active ? "SLO dan cek DB/Redis dievaluasi setelah run selesai." : "Scenario ini tidak punya SLO atau cek DB/Redis."}</td></tr>`;
+  setHtml($("evalRows"), verRows || `<tr><td colspan="4" class="text-center text-muted py-4">${active ? "SLO dan cek DB/Redis dievaluasi setelah run selesai." : "Scenario ini tidak punya SLO atau cek DB/Redis."}</td></tr>`);
   const nFail = slo.concat(ev).filter((x) => x.passed === false).length, nAll = slo.length + ev.length;
   $("cntVer").hidden = !nAll; $("cntVer").textContent = nFail ? `${nFail} gagal` : `${nAll} lolos`;
   $("cntVer").className = `badge rounded-pill ms-1 bg-label-${nFail ? "danger" : "success"}`;
@@ -610,10 +662,10 @@ function renderResources(run) {
   if (!ok) return;
   const s = r.summary, i = r.info || {};
   const tile = (label, v, unit, bad) => `<div class="col-6 col-md-3"><div class="p-2 rounded ${bad ? "bg-label-danger" : "bg-label-secondary"}"><div class="small">${label}</div><div class="fw-semibold">${fmt(v.max)}${unit}</div><div class="small opacity-75">rata-rata ${fmt(v.avg)}${unit}</div></div></div>`;
-  $("resTiles").innerHTML = tile("CPU host (puncak)", s.cpu, "%", s.cpu.max >= 85) + tile("CPU Locust", s.proc_cpu, "%", false) + tile("RAM host", s.mem, "%", s.mem.max >= 90)
+  setHtml($("resTiles"), tile("CPU host (puncak)", s.cpu, "%", s.cpu.max >= 85) + tile("CPU Locust", s.proc_cpu, "%", false) + tile("RAM host", s.mem, "%", s.mem.max >= 90)
     + tile("RAM Locust", s.proc_mem_mb, " MB", false) + tile("Disk terpakai", s.disk, "%", s.disk.max >= 90) + tile("Disk tulis", s.disk_write_mbs, " MB/s", false)
-    + tile("Net kirim", s.net_tx_kbs, " KB/s", false) + tile("Net terima", s.net_rx_kbs, " KB/s", false);
-  $("resWarn").innerHTML = (r.warnings || []).map((w) => `<div class="alert alert-warning py-2">${esc(w)}</div>`).join("");
+    + tile("Net kirim", s.net_tx_kbs, " KB/s", false) + tile("Net terima", s.net_rx_kbs, " KB/s", false));
+  setHtml($("resWarn"), (r.warnings || []).map((w) => `<div class="alert alert-warning py-2">${esc(w)}</div>`).join(""));
   $("resInfo").textContent = `Mesin penguji: ${i.cpu_count} CPU, RAM ${fmt(i.mem_total_mb)} MB, disk ${i.disk_total_gb} GB. Bukan metrik server target.`;
   if (!window.Chart) return;
   const ser = r.series || [], labels = ser.map((p) => p.t);
@@ -658,7 +710,19 @@ document.querySelectorAll("[data-csv]").forEach((b) => b.addEventListener("click
 
 /* pola beban mengambil alih users/spawn rate/durasi */
 const fmtDur = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}j${Math.floor((s % 3600) / 60)}m` : s >= 60 ? `${Math.floor(s / 60)}m${Math.round(s % 60) ? Math.round(s % 60) + "s" : ""}` : `${Math.round(s)}s`);
+function updatePlan() {
+  const target = isQuick() ? $("qUrl").value.trim() : isCustom() ? $("cFile").value : scenarioInfo?.host;
+  const shaped = !isQuick() && !isCustom() && scenarioInfo && scenarioInfo.shape.type !== "constant";
+  const load = shaped ? `pola beban <b>${esc(scenarioInfo.shape.type)}</b> (maks ${scenarioInfo.shape.max_users} user)`
+    : `<b>${esc($("users").value || "0")} user</b> selama <b>${esc($("duration").value || "-")}</b>`;
+  setHtml($("runPlan"), target ? `Siap dijalankan: ${load} ke <span class="mono">${esc(target)}</span>`
+    : isQuick() ? "Isi URL di langkah 1 untuk mulai." : isCustom() ? "Pilih file locustfile di langkah 1." : scenarioInfo === undefined ? "Memeriksa scenario…" : "Scenario belum valid, perbaiki dulu.");
+}
 async function refreshRunInfo() {
+  await applyRunInfo();
+  updatePlan();
+}
+async function applyRunInfo() {
   if (isQuick()) {
     for (const id of ["users", "rate", "duration"]) $(id).disabled = false;
     document.querySelectorAll("[data-preset]").forEach((b) => { b.disabled = false; });
@@ -699,7 +763,7 @@ async function refreshRunInfo() {
     scenarioInfo = null; $("shapeNote").hidden = true;
     $("runInfo").textContent = "Scenario belum valid.";
     $("scnSummary").innerHTML = `<div class="alert alert-danger py-2 mb-0 small" style="white-space:pre-wrap">${esc(e.message)}</div>`;
-    $("ratioBody").innerHTML = '<div class="empty-state">Scenario belum valid, rasio tidak bisa dihitung.</div>';
+    setHtml($("ratioBody"), '<div class="empty-state">Scenario belum valid, rasio tidak bisa dihitung.</div>');
   }
 }
 
@@ -717,8 +781,17 @@ document.addEventListener("click", (ev) => {
 });
 
 /* Tanpa run aktif atau run yang dipilih dari Riwayat, area hasil dikosongkan (tidak otomatis menampilkan run terakhir). */
+function setConfigOpen(open) {
+  $("runConfig").classList.toggle("collapsed", !open);
+  $("cfgToggle").setAttribute("aria-expanded", String(open));
+  $("cfgToggle").innerHTML = `<i class="ti ti-chevron-${open ? "up" : "down"} me-1" aria-hidden="true"></i>${open ? "Sembunyikan" : "Ubah pengaturan"}`;
+  $("cfgToggle").hidden = open && $("runResults").hidden;  // tanpa hasil, form selalu terbuka
+}
+$("cfgToggle").addEventListener("click", () => setConfigOpen($("runConfig").classList.contains("collapsed")));
 function setIdle(on) {
+  const changed = $("runResults").hidden !== on;
   $("runIdle").hidden = !on; $("runResults").hidden = on; $("runTabs").hidden = on;
+  if (changed) setConfigOpen(on);
   if (on) {
     for (const id of ["statusBadge"]) { $(id).className = "badge bg-label-secondary status-link"; $(id).textContent = "idle"; }
     $("liveDot").hidden = true; $("startBtn").disabled = false; $("stopBtn").disabled = true;
@@ -726,9 +799,21 @@ function setIdle(on) {
 }
 /* Deret waktu live disimpan di klien; server hanya mengirim titik baru (?series_since=) agar payload tidak tumbuh seiring durasi run. */
 const liveSeries = { id: null, pts: [] };
-const poll = guard(async () => {
+let polling = null, offline = false;
+const poll = () => polling || (polling = pollOnce()
+  .then(() => { if (offline) toast("Server console tersambung lagi", "success"); offline = false; })
+  .catch((e) => {
+    const down = e instanceof TypeError;  // fetch gagal: server mati atau jaringan putus
+    if (!down) toast(e.message, "danger");
+    else if (!offline) toast("Server console tidak bisa dihubungi. Pastikan `python -m stresstest serve` masih berjalan.", "danger");
+    offline = offline || down;
+  })
+  .finally(() => { polling = null; }));
+async function pollOnce() {
   if (document.hidden) return;  // tab tersembunyi: tidak perlu polling
+  const before = viewing;
   const { current } = await api("/runs");
+  if (viewing !== before) return;  // pengguna menutup/mengganti hasil selagi menunggu
   const id = current || viewing;
   if (!id) { setIdle(true); return; }
   if (liveSeries.id !== id) { liveSeries.id = id; liveSeries.pts = []; }
@@ -736,12 +821,13 @@ const poll = guard(async () => {
   let run;
   try { run = await api(`/runs/${id}?series_since=${since}`); }
   catch (e) { if (/tidak ditemukan/.test(e.message)) { viewing = null; setIdle(true); return; } throw e; }
+  if (viewing !== before) return;
   if (run.live) {
     liveSeries.pts = liveSeries.pts.concat(run.live.series || []).slice(-1500);  // batas sama dengan server
     run.live.series = liveSeries.pts;
   }
   viewing = id; setIdle(false); render(run);
-});
+}
 $("runClose").addEventListener("click", () => { viewing = null; setIdle(true); });
 setInterval(poll, 1500);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
@@ -774,8 +860,11 @@ adhoc("dbBtn", "dbOut", "/checks/db", () => ({ connection: $("dbConn").value || 
 adhoc("rdBtn", "rdOut", "/checks/redis", () => ({ connection: $("rdConn").value || null, url: $("rdConn").value ? null : $("rdUrl").value || null, command: $("rdCmd").value }));
 
 /* ---------- riwayat ---------- */
+let histLimit = 30;
 const loadHistory = guard(async () => {
-  const { history } = await api("/runs");
+  const { history, total } = await api(`/runs?limit=${histLimit}`);
+  const more = (total || 0) > history.length;
+  $("histMore").hidden = !more || histLimit >= 1000;
   $("histRows").innerHTML = history.map((h) => {
     const [color, label] = STATUS[h.status] || ["secondary", h.status];
     const busy = ACTIVE.includes(h.status);
@@ -786,9 +875,11 @@ const loadHistory = guard(async () => {
       <button class="btn btn-sm btn-label-secondary" data-dl="${h.id}">CSV</button>
       <button class="btn btn-sm btn-label-danger" data-del="${h.id}" ${busy ? "disabled title=\"Run masih berjalan\"" : "title=\"Hapus run\""} aria-label="Hapus run ${esc(h.name)}"><i class="ti ti-trash" aria-hidden="true"></i></button></td></tr>`;
   }).join("") || '<tr><td colspan="10" class="text-center text-muted py-4">Belum ada run.</td></tr>';
-  $("histCount").textContent = history.length ? `${history.length} run` : "";
+  $("histCount").textContent = !history.length ? "" : more ? `${history.length} dari ${total} run` : `${history.length} run`;
   $("histAll").checked = false; syncHistSel();
-  document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => { viewing = b.dataset.view; if (location.hash === "#run") route(); else go("run"); poll(); }));
+  document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => {
+    if (!$("liveDot").hidden && b.dataset.view !== viewing) toast("Ada run yang sedang berjalan, jadi itu yang ditampilkan. Hasil lama bisa dibuka setelah run selesai atau dihentikan.", "warning");
+    viewing = b.dataset.view; if (location.hash === "#run") route(); else go("run"); poll(); }));
   document.querySelectorAll("[data-dl]").forEach((b) => b.addEventListener("click", guard(() => download(`/runs/${b.dataset.dl}/csv/stats`, `${b.dataset.dl}_stats.csv`))));
   document.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => deleteRuns([b.dataset.del])));
 });
@@ -805,6 +896,7 @@ $("histAll").addEventListener("change", (e) => {
   syncHistSel();
 });
 $("histDelSel").addEventListener("click", () => deleteRuns(selectedRuns()));
+$("histMore").addEventListener("click", () => { histLimit = Math.min(1000, histLimit + 30); loadHistory(); });
 
 async function deleteRuns(ids) {
   if (!ids.length || !confirm(ids.length === 1 ? "Hapus run ini beserta CSV, log, dan laporannya?" : `Hapus ${ids.length} run beserta CSV, log, dan laporannya?`)) return;

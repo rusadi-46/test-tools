@@ -8,7 +8,7 @@
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%237367f0%27/%3E%3Cpath d=%27M18 5 9 18h6l-1 9 9-13h-6z%27 fill=%27%23fff%27/%3E%3C/svg%3E">
-<link href="/static/vuexy-theme.css?v=42" rel="stylesheet">
+<link href="/static/vuexy-theme.css?v=43" rel="stylesheet">
 </head>
 <body>
 <div class="layout-wrapper">
@@ -312,12 +312,13 @@
       <section id="page-run">
         <div class="row g-4">
           <div class="col-12">
-            <div class="card run-panel run-panel-wide">
-              <div class="card-header pb-2"><h5 class="card-title mb-0">Atur Pengujian</h5>
+            <div class="card run-panel run-panel-wide" id="runConfig">
+              <div class="card-header pb-2 d-flex align-items-start gap-2"><div class="me-auto min-w-0"><h5 class="card-title mb-0">Atur Pengujian</h5>
                 <div class="text-muted small mt-1" id="runInfo">Memuat scenario…</div></div>
-              <div class="run-panel-body">
+                <button type="button" class="btn btn-sm btn-label-secondary flex-none" id="cfgToggle" aria-controls="runForm" aria-expanded="true" hidden></button></div>
+              <div class="run-panel-body" id="runForm">
                 <section class="panel-step" aria-labelledby="step1">
-                  <h6 class="step-title" id="step1"><span class="step-no">1</span>Apa yang diuji</h6>
+                  <h6 class="step-title" id="step1"><span class="step-no">1</span>Pilih yang diuji</h6>
                   <div class="btn-group w-100" role="group" aria-label="Sumber uji">
                     <input type="radio" class="btn-check" name="src" id="srcQuick" value="quick">
                     <label class="btn btn-outline-primary btn-sm" for="srcQuick"><i class="ti ti-bolt me-1" aria-hidden="true"></i>1 endpoint</label>
@@ -361,7 +362,7 @@
                 </section>
 
                 <section class="panel-step" aria-labelledby="step2">
-                  <h6 class="step-title" id="step2"><span class="step-no">2</span>Seberapa berat</h6>
+                  <h6 class="step-title" id="step2"><span class="step-no">2</span>Atur beban</h6>
                   <div id="presetWrap">
                     <div class="preset-grid" role="group" aria-label="Preset jenis uji">
                       <button type="button" class="preset" data-preset="smoke"><b>Smoke</b><span>5 user · 1m</span></button>
@@ -369,14 +370,14 @@
                       <button type="button" class="preset" data-preset="stress"><b>Stress</b><span>200 user · 10m</span></button>
                       <button type="button" class="preset" data-preset="soak"><b>Soak</b><span>50 user · 1j</span></button>
                     </div>
-                    <div class="form-text" id="presetHint">Pilih preset atau isi manual di bawah.</div>
+                    <div class="form-text" id="presetHint">Baru pertama? Pilih <b>Smoke</b> dulu.</div>
                   </div>
                   <div class="row g-2 mt-1">
                     <div class="col-4"><label class="form-label" for="users">User</label><input type="number" id="users" class="form-control" value="20" min="1" aria-describedby="loadHelp"></div>
                     <div class="col-4"><label class="form-label" for="rate">Spawn /dtk</label><input type="number" id="rate" class="form-control" value="5" min="0.1" step="0.1" aria-describedby="loadHelp"></div>
                     <div class="col-4"><label class="form-label" for="duration">Durasi</label><input id="duration" class="form-control" value="30s" placeholder="30s" aria-describedby="loadHelp"></div>
                   </div>
-                  <div class="form-text" id="loadHelp">User = user virtual serentak; spawn = user baru per detik. Durasi: <code>30s</code>, <code>5m</code>, <code>1h30m</code>. Ramp-up ±<span id="rampEst">4</span> dtk.</div>
+                  <div class="form-text" id="loadHelp">Spawn = user baru per detik (penuh dalam ±<span id="rampEst">4</span> dtk). Durasi: <code>30s</code>, <code>5m</code>, <code>1h30m</code>.</div>
                   <div class="mt-2"><label class="form-label" for="procs">Proses CPU penguji</label>
                     <select id="procs" class="form-select" aria-describedby="procsHelp"><option value="">Otomatis</option></select>
                     <div class="form-text" id="procsHelp">Memuat info mesin…</div></div>
@@ -384,7 +385,7 @@
                 </section>
 
                 <section class="panel-step" aria-labelledby="step3">
-                  <h6 class="step-title" id="step3"><span class="step-no">3</span>Opsi</h6>
+                  <h6 class="step-title" id="step3"><span class="step-no">3</span>Opsi tambahan <span class="step-optional">boleh dilewati</span></h6>
                   <div class="scn-only">
                     <label class="form-label" for="proxyMode">Rute proxy</label>
                     <select id="proxyMode" class="form-select">
@@ -428,6 +429,7 @@
                 </section>
               </div>
               <div class="run-panel-foot">
+                <div class="run-plan" id="runPlan"></div>
                 <button class="btn btn-primary flex-grow-1" id="startBtn"><i class="ti ti-player-play me-1" aria-hidden="true"></i>Mulai</button>
                 <button class="btn btn-label-danger" id="stopBtn" disabled><i class="ti ti-player-stop me-1" aria-hidden="true"></i>Stop</button>
               </div>
@@ -438,7 +440,7 @@
             <div class="card"><div class="card-body run-idle">
               <i class="ti ti-chart-line" aria-hidden="true"></i>
               <div><div class="fw-semibold">Belum ada run yang ditampilkan</div>
-                <div class="text-muted small">Atur pengujian di atas lalu klik <b>Mulai</b>, atau buka hasil lama dari <a href="#history">Riwayat</a>.</div></div>
+                <div class="text-muted small">Ikuti langkah 1 sampai 3 di atas lalu klik <b>Mulai</b>, atau buka hasil lama dari <a href="#history">Riwayat</a>.</div></div>
             </div></div>
           </div>
 
@@ -691,7 +693,7 @@
                 <li>Siapkan target di <a href="#scenario-form">Scenario</a>: host, endpoint, payload, batas SLO. Atau taruh locustfile yang sudah ada di folder <code>locustfiles/</code>.</li>
                 <li>Buka <a href="#run">Uji Beban</a> dan pilih sumber uji: <b>1 endpoint</b> (uji cepat tanpa scenario), <b>Scenario</b>, atau <b>Locustfile</b>. Atur beban, klik <b>Mulai</b>. Hasil tampil langsung dan tersimpan di <a href="#history">Riwayat</a>; halaman Uji Beban kosong lagi setelah ditutup atau dibuka ulang.</li>
               </ol>
-              <div class="guide-tip">Mulai selalu dengan <b>Smoke</b> (5 user, 1 menit) untuk memastikan request benar, baru naikkan beban.</div>
+              <div class="guide-tip">Mulai selalu dengan <b>Smoke</b> (5 user, 1 menit) untuk memastikan request benar, baru naikkan beban. Mulai 200 user ke server selain komputer sendiri, console meminta konfirmasi dulu.</div>
             </div></div>
 
             <div class="card" id="g-quick"><div class="card-body">
@@ -1139,6 +1141,7 @@
           <div class="table-responsive"><table class="table table-hover mb-0 hist-table">
             <thead><tr><th class="hist-check"><input class="form-check-input" type="checkbox" id="histAll" aria-label="Pilih semua run"></th><th>Waktu</th><th>Scenario</th><th>Status</th><th>Users</th><th>Proxy</th><th class="text-end">Req</th><th class="text-end">Gagal</th><th class="text-end">p95</th><th></th></tr></thead>
             <tbody id="histRows"></tbody></table></div>
+          <div class="text-center py-2"><button type="button" class="btn btn-sm btn-label-primary" id="histMore" hidden>Tampilkan lebih banyak</button></div>
           <div class="form-text px-4 pb-3">Menghapus run menghapus folder <code>runs/&lt;id&gt;</code> beserta CSV, log, dan laporannya. Run yang sedang berjalan tidak bisa dihapus.</div></div>
       </section>
     </main>
@@ -1147,8 +1150,8 @@
 <div class="toast-container position-fixed bottom-0 end-0 p-3"><div id="toast" class="toast align-items-center border-0" role="alert"><div class="d-flex"><div class="toast-body" id="toastBody"></div><button class="btn-close me-2 m-auto" data-bs-dismiss="toast"></button></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-<script src="/static/app.js?v=24"></script>
-<script src="/static/watch.js?v=18"></script>
+<script src="/static/app.js?v=27"></script>
+<script src="/static/watch.js?v=19"></script>
 <script src="/static/livewatch.js?v=18"></script>
 <script src="/static/connections.js?v=18"></script>
 <script src="/static/builder.js?v=18"></script>
